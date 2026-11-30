@@ -31,7 +31,7 @@
           상세를 열면 그 투자자의 종목을 뒤에서 하나씩 미리 찾아 두고, 마우스를 올린 줄도 미리 찾는다 → 누르면 바로 보인다
           '모두 팖' 의 종목 이름도 누를 수 있다. 숫자(업종 · 매출)는 worker.js v16 의 /company 가 필요하다(없으면 그 줄만 빠진다)
 
-   window.__nnMasters = { render, refresh(force), open(id), edit(section), list(), data(cik) }
+   window.__nnMasters = { render, refresh(force), open(id), edit(section), list(), data(cik), views() }   ← views: v6 (리서치 구루 갈래)
    window.__nnCompany = { open(tk), close(), get(tk) → Promise, peek(tk) }
    로딩: … → nn-ticker.js → nn-masters.js → nn-notes.js
    ══════════════════════════════════════════════════════════════════ */
@@ -1638,7 +1638,8 @@
     if (tk) links.push('<a href="https://finance.yahoo.com/quote/' + encodeURIComponent(tk.replace(/\./g, '-')) + '/" target="_blank" rel="noopener">Yahoo Finance ↗</a>');
     h += (nothing ? '<div class="co-empty">이 종목의 기업 정보를 찾지 못했습니다 — 아래 링크에서 확인해 보세요.</div>' : '')
       + (note ? '<div class="co-note">' + note + '</div>' : '')
-      + '<div class="co-ft">' + links.join('') + (tk && window.__nnTicker && window.__nnTicker.open ? '<button type="button" class="co-btn" data-co="sheet" title="내 노트 · 논거 · 매매 기록에서 이 종목">내 기록 · 종목 한 장 →</button>' : '') + '</div>';
+      + '<div class="co-ft">' + links.join('') + (tk && window.__nnTicker && window.__nnTicker.open ? '<button type="button" class="co-btn" data-co="sheet" title="내 노트 · 논거 · 매매 기록에서 이 종목">내 기록 · 종목 한 장 →</button>' : '')
+      + (tk && window.__rxFollow ? '<button type="button" class="co-btn" data-co="follow" title="리서치 › 팔로업 데스크에 담기">' + (window.__rxFollow.has('us:' + tk) ? '✓ 팔로업 중' : '＋ 팔로업') + '</button>' : '') + '</div>';
     return h;
   }
 
@@ -1758,6 +1759,7 @@
     if (a === 'close'){ coClose(); return; }
     if (a === 'more'){ co.more = !co.more; coPaint(); return; }
     if (a === 'sheet'){ var tk = co.q && co.q.tk; coClose(); if (tk && window.__nnTicker) window.__nnTicker.open(tk); return; }
+    if (a === 'follow'){ var tk3 = co.q && co.q.tk, F3 = window.__rxFollow; if (tk3 && F3){ if (!F3.has('us:' + tk3)) F3.add({ market: 'us', sym: tk3, src: 'company', name: (co.d && co.d.sec && co.d.sec.name) || co.q.name || '' }); coPaint(); } return; }
     if (a === 'help'){ coClose(); openEditor('help'); return; }
     if (who){ coClose(); if (byId(who)){ st.open = who; st.anim = true; st.tight = false; st.lim = 0; st.allRows = false; render(); fitDetail(); requestAnimationFrame(scrollToDetail); coWarmFor(who); } }
   }
@@ -1891,6 +1893,8 @@
     list: function(){ return getList().list.map(full); },
     data: function(cik){ var c = cacheGet(cik10(cik)); return c ? c.d : null; },
     dir: function(){ return DIR.slice(); },
+    /* v6 — 리서치 '구루들의 선택'이 쓰는 내 목록의 보유 종목(13F 실제 값은 mode:'live' 만. 예시 값은 'demo') */
+    views: function(){ return getList().list.map(full).map(function(m){ var v = view(m); return { id: m.id, en: m.en, kr: m.kr, corp: m.corp, tag: m.tag, mode: v.mode, period: v.period, at: v.at, rows: v.rows }; }); },
     _state: st
   };
   window.__siRender = function(){ LIST = null; render(); };

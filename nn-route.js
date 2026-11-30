@@ -12,6 +12,7 @@
      #/notes/daily     NOTES 의 일기      (books · lexicon · media · economics · daily)
      #/assets/stocks   ASSETS 의 주식      (asNav 의 data-sec 값 그대로)
      #/macro  #/thesis  #/research  #/conviction  #/journal  #/flow  #/about
+     #/research/follow  리서치의 팔로업 데스크 (v3 · 2026-11-30 — 발굴은 #/research)
      #/ct_xxxx         사용자가 만든 탭
      #/today  #/lookup  앱 바로가기 — 오늘 일기를 열고 / 단어 찾기 칸에 커서 (연 뒤 주소는 실제 화면으로)
 
@@ -21,7 +22,7 @@
      주소 → 화면 : 처음 열 때 · 뒤로/앞으로 가기 · 주소를 직접 고쳤을 때.
 
    공유 보기(?share=…)에서는 동작하지 않는다.
-   로딩 순서: … → nn-polish.js → nn-quick.js → nn-route.js → nn-notes.js
+   로딩 순서: … → nn-polish.js → nn-quick.js → nn-route.js → … → nn-research.js → nn-notes.js
    ══════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
@@ -48,6 +49,10 @@
       var sub = t ? t.getAttribute('data-k') : '';
       return 'notes' + (sub ? '/' + sub : '');
     }
+    if (n === 'research'){
+      var R = window.__nnResearch;
+      return (R && R.mode && R.mode() === 'follow') ? 'research/follow' : 'research';
+    }
     if (n === 'assets'){
       var pg = document.getElementById('page-assets'), sec = '';
       if (pg && pg.classList.contains('as-holding')) sec = 'holdings';
@@ -68,6 +73,7 @@
       var p = String(route || 'home').split('/');
       var lb = '';
       if (p[0] === 'notes') lb = LABEL[p[1]] || 'NOTES';
+      else if (p[0] === 'research') lb = p[1] === 'follow' ? 'RESEARCH · 팔로업' : 'RESEARCH';
       else if (p[0] === 'assets'){
         var b = p[1] ? document.querySelector('#asNav .as-navbtn[data-sec="' + p[1] + '"]') : null;
         var t = b ? (b.textContent || '').replace(/\s+/g, ' ').trim() : '';
@@ -112,6 +118,11 @@
       else if (name === 'lookup'){ sw('lexicon'); whenNotesReady(function(){ if (window.__nnGo) window.__nnGo.lookup(''); }); }
       else if (name === 'notes') sw(sub && NOTES.indexOf(sub) >= 0 ? sub : 'notes');
       else if (name === 'assets') sw('assets');
+      else if (name === 'research'){
+        sw('research');
+        var want2 = sub === 'follow' ? 'follow' : 'discover', n2 = 0;
+        (function setR(){ var R = window.__nnResearch; if (R && R.setMode){ if (R.mode() !== want2) R.setMode(want2, { noRoute: true, noScroll: true }); return; } if (n2++ < 30) setTimeout(setR, 100); })();
+      }
       else if (document.getElementById('page-' + name)) sw(name);
       else sw('home');
     } catch(e) {}

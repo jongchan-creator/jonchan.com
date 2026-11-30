@@ -628,37 +628,36 @@
             <p class="research-subtitle">Global Asset &amp; Equity Explorer</p>
             <div class="research-cove-line"></div>
             <p class="macro-desc" style="margin-top:18px; margin-bottom: 26px; color:rgba(255,255,255,0.95) !important; text-align:left !important;">
-                글로벌 자산의 실시간 흐름과 펀더멘털을 심도 있게 분석하는 리서치 허브입니다.<br>
-                단순한 시세 확인을 넘어, 데이터에 기반한 전략적 투자 분석을 진행해 보세요.
+                무엇을 찾을지 막막할 때는 <b>갈래</b>부터 고르세요. 켜 둔 기준을 통과한 후보를 5개씩 보여 드려요.<br>
+                마음에 드는 종목은 <b>팔로업</b>에 담아 주가 · 재무제표 · 실적 발표 · 공시를 한곳에서 따라가요.
             </p>
         </div>
 
-        <div style="padding: 44px 2.5rem 0; max-width:1300px; margin:0 auto;">
-          <div class="rs-sec"><span class="n">01</span><span class="t">TERMINAL &middot; 종목 검색</span><div class="l"></div><span class="s">티커 입력 → 분석 대시보드</span></div>
-        </div>
-        <div style="padding: 0 2.5rem 120px; max-width:1300px; margin:0 auto; display: flex; justify-content: center;">
-            <div class="macro-card span2 rs-card" style="max-width: 1300px; width: 100%; margin: 0 auto; background:rgba(8,8,8,.72);">
-                <div class="macro-card-title" style="color:rgba(204, 255, 0, 0.85); text-shadow:0 0 6px rgba(204, 255, 0, 0.4); font-size: 15px !important; letter-spacing: 0.03em;">
-                    Custom Equity Search <span class="sim-tag" style="color:#ccff00; border-color:rgba(204,255,0,0.3); font-size: 11px; margin-left: 6px;">실시간 검색</span>
-                </div>
-                
-                <div style="display: flex; gap: 12px; background: rgba(0, 0, 0, 0.4); padding: 8px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: inset 0 2px 4px rgba(0,0,0,0.2); transition: all 0.3s;" onmouseover="this.style.borderColor='rgba(204, 255, 0, 0.4)'" onmouseout="this.style.borderColor='rgba(255, 255, 255, 0.12)'">
-                    <input type="text" id="researchInput" placeholder="티커 또는 종목명을 입력하고 엔터를 누르세요." style="flex: 1; background: transparent; border: none; color: #ffffff; padding: 12px 16px; font-size: 14px; font-family: 'Pretendard', sans-serif; outline: none; width: 100%;">
-                    <button id="researchBtn" style="background: #ccff00; color: #0a0a0e; border: none; padding: 0 28px; border-radius: 8px; font-size: 13px; font-weight: 700; font-family: 'Orbitron', sans-serif; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 12px rgba(204, 204, 0, 0.2);" onmouseover="this.style.background='#ddff33'; this.style.boxShadow='0 4px 20px rgba(204, 255, 0, 0.4)';" onmouseout="this.style.background='#ccff00'; this.style.boxShadow='0 4px 12px rgba(204, 204, 0, 0.2)';">
-                        SEARCH
-                    </button>
-                </div>
-
-                <div style="margin-top: 30px; padding-top: 20px; border-top: 1px dashed rgba(255, 255, 255, 0.1); text-align: center; color: rgba(240, 237, 230, 0.75) !important; font-size: 12.5px; font-family: 'Pretendard', sans-serif; line-height: 1.6;">
-                    <span style="display: inline-block; margin-bottom: 5px; font-weight: 500;">💡 실시간 데이터 조회를 위해 인프라를 연결할 준비가 되었습니다.</span><br>
-                    원하시는 종목을 검색하시면 분석 대시보드가 이곳에 활성화됩니다.
-                </div>
+        <div class="rx" id="rxRoot">
+          <div class="rx-mode" id="rxMode" role="tablist" aria-label="리서치 화면">
+            <button type="button" class="on" data-mode="discover" role="tab" aria-selected="true"><small>DISCOVER</small>발굴</button>
+            <button type="button" data-mode="follow" role="tab" aria-selected="false"><small>FOLLOW-UP</small>팔로업 <b id="rxFuN">0</b></button>
+          </div>
+          <div id="rxDiscover">
+            <div class="rx-search">
+              <span class="lb">이미 아는 종목</span>
+              <div class="rx-sbox-wrap">
+                <div class="rx-sbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="researchInput" placeholder="티커나 회사 이름 — 예: 테슬라, NVDA" autocomplete="off" aria-label="종목 검색"><button id="researchBtn" type="button">SEARCH</button></div>
+              </div>
+              <div class="rx-recent" id="rxRecentChips"></div>
             </div>
-        </div>
-
-        <div style="padding: 0 2.5rem 4rem; max-width:1300px; margin:0 auto;">
-          
-          <div class="rs-sec" style="margin-top:8px"><span class="n">02</span><span class="t">MARKET SCREENER &middot; 시장 전체 훑기</span><div class="l"></div><span class="s">TradingView 실시간</span></div>
+            <div class="rx-h"><span class="n">01</span><span class="t">어떤 종목을 찾으세요?</span><span class="r">공부용 후보 · 매수 권유 아님</span></div>
+            <div class="rx-hs">갈래를 고르면 그 기준을 통과한 후보가 아래에 5개씩 열려요. 숫자는 SEC 공시와 주가 원본으로 계산해요.</div>
+            <div class="rx-steps"><b>① 갈래 고르기</b><i>→</i><b>② 후보 훑기</b><i>→</i><b>③ 팔로업에 담기</b><i>→</i>공부 → 논거 → 보유</div>
+            <div class="rx-doors" id="rxDoors"></div>
+            <div id="rxLane"></div>
+            <div class="rx-sec" id="rxTools">
+              <div class="rx-h"><span class="n">02</span><span class="t">직접 찾기 도구</span><span class="r">고급 · 펼쳐서 쓰기</span></div>
+              <div class="rx-hs">조건을 직접 걸어 찾고 싶을 때 써요. 지금 있던 기능 그대로예요.</div>
+              <div class="rx-tools">
+                <div class="rx-tool" data-tool="scr">
+                  <button type="button" class="hd" data-act="tool" aria-expanded="false"><div><div class="tt">시장 스크리너</div><div class="ds">미국 전 종목을 시가총액 · PER · 배당 같은 조건으로 거르기 (TradingView)</div></div><span class="op">펼치기 ▾</span></button>
+                  <div class="rx-tool-body">
           <div class="macro-card span2 rs-card" style="background:rgba(8,8,8,.72);">
             <div class="macro-card-title" style="color:rgba(204,255,0,.85); text-shadow:0 0 6px rgba(204,255,0,.4); font-size:15px !important; letter-spacing:.03em;">
               Equity Screener <span class="sim-tag" style="color:#ccff00; border-color:rgba(204,255,0,.3); font-size:11px; margin-left:6px;">조건 검색</span>
@@ -667,8 +666,11 @@
             <div id="fxHelp02"></div>
             <div class="tv-widget-wrap" id="tvScreener" style="height:660px;"><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div></div></div>
           </div>
-
-          <div class="rs-sec" style="margin-top:120px"><span class="n">03</span><span class="t">TENBAGGER LAB &middot; 정밀 조건 발굴</span><div class="l"></div><span class="s">FMP 데이터 · 성장주 스크리닝</span></div>
+                  </div>
+                </div>
+                <div class="rx-tool" data-tool="lab">
+                  <button type="button" class="hd" data-act="tool" aria-expanded="false"><div><div class="tt">텐베거 랩 · 조건 15가지</div><div class="ds">시가총액 · 매출 성장 · 마진 · PSR · 고점 대비를 직접 맞춰 찾기 (FMP 키 필요) · ＋ 는 팔로업에 담겨요</div></div><span class="op">펼치기 ▾</span></button>
+                  <div class="rx-tool-body">
           <div class="macro-card span2 rs-card" style="background:rgba(8,8,8,.72);">
             <div class="macro-card-title" style="color:rgba(204,255,0,.85); text-shadow:0 0 6px rgba(204,255,0,.4); font-size:15px !important; letter-spacing:.03em;">
               Tenbagger Lab <span class="sim-tag" style="color:#ccff00; border-color:rgba(204,255,0,.3); font-size:11px; margin-left:6px;">10배 주 후보 발굴</span>
@@ -759,31 +761,12 @@
               <div><span><b>API 예산</b> — 정밀검증은 종목당 2회 호출(30종목 ≈ 60회 / 무료 250회·일). 키는 이 브라우저에만 저장됩니다.</span></div>
             </div>
           </div>
-
-          <div class="rs-sec" style="margin-top:120px"><span class="n">04</span><span class="t">WATCHLIST &middot; 텐베거 추적</span><div class="l"></div><span class="s">발굴 종목 수집 · 지표 트래킹 · 메모</span></div>
-          <div class="macro-card span2 rs-card" style="background:rgba(8,8,8,.72);">
-            <div class="macro-card-title" style="color:rgba(204,255,0,.85); text-shadow:0 0 6px rgba(204,255,0,.4); font-size:15px !important; letter-spacing:.03em;">
-              Tenbagger Watchlist <span class="sim-tag" style="color:#ccff00; border-color:rgba(204,255,0,.3); font-size:11px; margin-left:6px;">추적 목록</span>
-            </div>
-            <div class="tw-steps">
-              <div class="tw-step"><div class="k">01 · 수집 ＋</div><p>스크리닝 결과의 <b style="color:#ccff00">＋</b> 버튼, 또는 아래 티커 직접 입력으로 목록에 추가</p></div>
-              <div class="tw-step"><div class="k">02 · 갱신 ⟳</div><p>"지표 새로고침" 한 번으로 현재가 · PER · PSR · 성장률 일괄 업데이트</p></div>
-              <div class="tw-step"><div class="k">03 · 메모 ✎</div><p>종목별 투자 아이디어 · 리스크 기록 — 칸에서 벗어나면 자동 저장</p></div>
-              <div class="tw-step"><div class="k">04 · 분석 →</div><p>티커를 클릭하면 상단 터미널에서 그 종목을 심층 분석</p></div>
-            </div>
-            <div class="tw-bar">
-              <input class="tw-inp" id="twAdd" placeholder="티커 직접 추가" autocomplete="off">
-              <button class="cs-run" id="twAddBtn" style="padding:8px 16px">＋ 추가</button>
-              <button class="cs-run" id="twRefresh" style="padding:8px 16px">지표 새로고침</button>
-              <span class="cs-status" id="twStatus"></span>
-            </div>
-            <div id="twList"></div>
-            <div class="cs-bullets">
-              <div><span><b>새로고침</b> = 종목당 API 2회 (Tenbagger Lab의 FMP 키를 함께 사용)</span></div>
-              <div><span><b>"등록 후"</b> = 목록에 추가한 시점의 가격 대비 현재 등락률</span></div>
-              <div><span><b>저장</b> — 목록·지표·메모 모두 이 브라우저(localStorage)에 보관됩니다.</span></div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
+          <div id="rxFollow" hidden></div>
         </div>
     </div>
 </div>
@@ -805,6 +788,7 @@
     '일라이릴리':'LLY','화이자':'PFE','존슨앤존슨':'JNJ','모더나':'MRNA','유나이티드헬스':'UNH',
     '보잉':'BA','캐터필러':'CAT','록히드마틴':'LMT','알리바바':'BABA','핀둬둬':'PDD','소니':'SONY','도요타':'TM','스페이스엑스':'SPCX','AMD':'AMD'
   };
+  window.__koTickerMap = koTickerMap;   /* 팔로업 뉴스(한국어) 검색어용 */
   var exchangeMap = {
     'TSLA':'NASDAQ:TSLA','NVDA':'NASDAQ:NVDA','AAPL':'NASDAQ:AAPL','MSFT':'NASDAQ:MSFT',
     'GOOGL':'NASDAQ:GOOGL','AMZN':'NASDAQ:AMZN','META':'NASDAQ:META','NFLX':'NASDAQ:NFLX',
@@ -997,6 +981,7 @@
       '<div class="rt-wrap">'
       + '<div class="rt-head">'
       +   '<button class="rt-exit" id="rtExit">← EXIT TERMINAL</button>'
+      +   (/^[A-Z][A-Z.\-]{0,6}$/.test(tk) ? '<button class="rt-exit" id="rtFollow" style="margin-left:8px">＋ 팔로업</button>' : '')
       +   '<div class="rt-headrow">'
       +     '<div class="rt-brand"><div class="rt-eyebrow">RESEARCH</div><div class="rt-brandword">NEWNORMAL</div></div>'
       +     '<div class="rt-marquee"><div class="rt-mtrack">'+group+group+'</div></div>'
@@ -1017,6 +1002,9 @@
     document.documentElement.style.overflow='hidden'; document.body.style.overflow='hidden';
     requestAnimationFrame(function(){ s.style.opacity='1'; });
     document.getElementById('rtExit').onclick=closeResearch;
+    var rtf=document.getElementById('rtFollow');
+    if(rtf){ var rtfUp=function(){ var on=!!(window.__rxFollow&&window.__rxFollow.has('us:'+tk)); rtf.textContent=on?'✓ 팔로업 중':'＋ 팔로업'; };
+      rtfUp(); rtf.onclick=function(){ if(!window.__rxFollow) return; if(!window.__rxFollow.has('us:'+tk)) window.__rxFollow.add({market:'us',sym:tk,src:'terminal'}); rtfUp(); }; }
     renderRecent();
     mountChart(document.getElementById('rtChart'), ex);
     mountWidget(document.getElementById('rtInfo'),'https://s3.tradingview.com/external-embedding/embed-widget-symbol-info.js',{symbol:ex,width:'100%',locale:'kr',colorTheme:'dark',isTransparent:true});
@@ -1871,7 +1859,7 @@
     assets:   ['nn_assets_v1'],
     holdings: ['nn_hold_v2','nn_hold_order'],
     watch:    ['nn_tb_watch'],
-    misc:     ['nn_recent_v1','nn_fmp_key','nn_finnhub','nn_worker_url','nn_watchlist_v1','nn_dday_v1','nn_ticker_v1','nn_wl_memo_v1','nn_apt_key','nn_apt_fav_v1','nn_apt_pref_v1','nn_wl_alert_v1','nn_wl_view_v1','nn_policy_v1','nn_ecos_key','nn_macrowatch_v1','nn_panel_opacity_v1','nn_share_map_v1','nn_share_bulk_v1','nn_bg_mode_v1','nn_bg_scroll_v1','nn_custom_tabs_v1','nn_hidden_tabs_v1','nn_relations_v1','nn_rel_intro_v1','nn_rel_seed_v1','nn_rel_seed_v2','nn_rel_seed_v3','nn_rel_seed_v4','nn_rel_seed_v5','nn_autolist_v1','nn_conviction_v1','nn_bg_name_en_v1','nn_thread_meta_v1','nn_journal_v1','nn_review_v1','nn_conv_seed_v1','nn_jn_seed_v1','nn_wl_names_v1','nn_diary_v1','nn_daily_mig_v1','nn_stdict_key','nn_bq_state_v1','nn_bill_off_v1','nn_type_fix_v1','nn_srs_log_v1','nn_srs_param_v1'],
+    misc:     ['nn_recent_v1','nn_fmp_key','nn_finnhub','nn_worker_url','nn_watchlist_v1','nn_dday_v1','nn_ticker_v1','nn_wl_memo_v1','nn_apt_key','nn_apt_fav_v1','nn_apt_pref_v1','nn_wl_alert_v1','nn_wl_view_v1','nn_policy_v1','nn_ecos_key','nn_macrowatch_v1','nn_panel_opacity_v1','nn_share_map_v1','nn_share_bulk_v1','nn_bg_mode_v1','nn_bg_scroll_v1','nn_custom_tabs_v1','nn_hidden_tabs_v1','nn_relations_v1','nn_rel_intro_v1','nn_rel_seed_v1','nn_rel_seed_v2','nn_rel_seed_v3','nn_rel_seed_v4','nn_rel_seed_v5','nn_autolist_v1','nn_conviction_v1','nn_bg_name_en_v1','nn_thread_meta_v1','nn_journal_v1','nn_review_v1','nn_conv_seed_v1','nn_jn_seed_v1','nn_wl_names_v1','nn_diary_v1','nn_daily_mig_v1','nn_stdict_key','nn_bq_state_v1','nn_bill_off_v1','nn_type_fix_v1','nn_srs_log_v1','nn_srs_param_v1','nn_rx_follow_v1','nn_rx_crit_v1','nn_rx_pins_v1','nn_rx_univ_v1'],
     hub:      ['nn_hub_v1','nn_refdesk_v1','nn_masters_v1','nn_masters_v2']
   };
   const KEY2DOC = {};
@@ -2764,6 +2752,7 @@
   var UNI='AAPL.T4 MSFT.T4 NVDA.T4 AVGO.T4 ORCL.T4 CRM.T4 ADBE.T4 AMD.T4 INTC.T3 QCOM.T4 TXN.T4 INTU.T4 NOW.T4 PANW.T4 CRWD.T4 SNOW.T3 PLTR.T4 MU.T4 AMAT.T4 LRCX.T4 KLAC.T4 ADI.T4 CSCO.T4 ACN.T4 IBM.T4 ARM.T4 ANET.T4 MRVL.T3 ON.T3 MPWR.T3 NXPI.T3 TER.T3 SWKS.T2 QRVO.T2 MCHP.T3 ADSK.T3 WDAY.T3 TEAM.T3 HUBS.T3 DDOG.T3 NET.T3 MDB.T2 ZS.T3 OKTA.T2 TWLO.T2 DOCU.T2 ZM.T2 PATH.T2 U.T2 GTLB.T2 S.T2 ESTC.T2 CFLT.T2 BILL.T2 PAYC.T2 PCTY.T2 TOST.T3 APP.T4 SMCI.T3 DELL.T4 HPQ.T3 HPE.T3 WDC.T3 STX.T3 PSTG.T2 NTAP.T3 AKAM.T2 FTNT.T3 CYBR.T3 CHKP.T2 GEN.T2 VRSN.T2 EPAM.T2 CTSH.T3 IONQ.T2 RGTI.T1 QBTS.T1 SHOP.T4 TSM.T4 ASML.T4 SAP.T4 GOOGL.S4 META.S4 NFLX.S4 DIS.S4 CMCSA.S4 T.S4 VZ.S4 TMUS.S4 WBD.S2 LYV.S2 EA.S3 TTWO.S3 RDDT.S3 MTCH.S1 BMBL.S1 YELP.S1 PINS.S2 SNAP.S2 SPOT.S4 ROKU.S1 TTD.S3 DUOL.S2 Z.S2 TRIP.S1 IAC.S1 NYT.S1 ASTS.S2 SE.S3 NTES.S3 BIDU.S2 RBLX.S3 AMZN.C4 TSLA.C4 HD.C4 MCD.C4 NKE.C4 SBUX.C4 LULU.C3 DECK.C3 ONON.C2 CROX.C1 SKX.C2 BIRK.C2 WING.C2 CMG.C4 CAVA.C2 SG.C1 DPZ.C3 TXRH.C2 SHAK.C1 YUM.C3 QSR.C3 DRI.C3 FIVE.C1 OLLI.C2 BURL.C2 ROST.C3 TJX.C4 ETSY.C1 W.C1 CHWY.C2 CVNA.C3 KMX.C2 RH.C1 WSM.C2 TSCO.C3 ULTA.C2 ELF.C1 ORLY.C4 AZO.C3 GPC.C2 BKNG.C4 ABNB.C4 EXPE.C3 MAR.C4 HLT.C3 RCL.C3 CCL.C3 NCLH.C1 LVS.C3 WYNN.C1 MGM.C2 DKNG.C3 CZR.C1 PENN.C1 GM.C3 F.C3 RIVN.C2 LCID.C1 TM.C4 HMC.C3 RACE.C4 HOG.C1 POOL.C2 BBY.C2 GME.C2 MELI.C4 CPNG.C3 GRAB.C2 BABA.C4 PDD.C4 JD.C2 TCOM.C3 XPEV.C1 NIO.C1 LI.C2 SONY.C4 WMT.D4 COST.D4 PG.D4 KO.D4 PEP.D4 PM.D4 MO.D3 MDLZ.D3 KDP.D2 MNST.D3 CELH.D2 HSY.D2 K.D2 KHC.D2 GIS.D2 SJM.D1 CAG.D1 CPB.D1 TAP.D1 STZ.D3 BF-B.D2 EL.D3 CL.D3 KMB.D3 CHD.D2 CLX.D1 TGT.D3 KR.D3 ACI.D1 SYY.D3 DG.D3 DLTR.D2 UL.D4 BUD.D4 LLY.H4 UNH.H4 JNJ.H4 ABBV.H4 MRK.H4 PFE.H4 TMO.H4 ABT.H4 DHR.H4 AMGN.H4 GILD.H4 VRTX.H4 REGN.H3 ISRG.H4 SYK.H4 BSX.H4 MDT.H4 EW.H3 DXCM.H3 PODD.H2 TNDM.H1 HIMS.H2 OSCR.H1 DOCS.H1 TDOC.H1 VEEV.H3 IQV.H3 A.H3 MTD.H3 WAT.H2 RMD.H3 ZBH.H3 HCA.H4 CI.H4 ELV.H4 HUM.H3 CNC.H2 MCK.H4 COR.H3 CAH.H2 EXAS.H2 NTRA.H3 GH.H1 ILMN.H2 PACB.H1 CRSP.H1 NTLA.H1 BEAM.H1 MRNA.H2 BNTX.H3 SRPT.H2 RARE.H1 BMRN.H2 ALNY.H3 IONS.H2 AXSM.H1 INSM.H2 VKTX.H1 ARGX.H3 NVO.H4 NVS.H4 AZN.H4 JPM.F4 V.F4 MA.F4 BAC.F4 WFC.F4 GS.F4 MS.F4 SCHW.F4 BLK.F4 BX.F4 KKR.F4 APO.F3 ARES.F3 SPGI.F4 MCO.F4 ICE.F4 CME.F4 NDAQ.F2 AXP.F4 COF.F3 DFS.F3 ALLY.F1 USB.F3 PNC.F3 TFC.F3 KEY.F1 RF.F1 HBAN.F1 ZION.F1 WAL.F1 AJG.F3 MMC.F4 AON.F3 PGR.F4 ALL.F2 TRV.F3 CB.F4 MET.F3 PRU.F3 AFL.F3 PYPL.F3 XYZ.F3 GPN.F2 FI.F4 FIS.F3 NU.F3 SOFI.F2 HOOD.F3 COIN.F3 AFRM.F2 UPST.F1 LC.F1 GE.I4 CAT.I4 DE.I4 RTX.I4 HON.I4 LMT.I4 NOC.I3 GD.I3 BA.I4 TDG.I4 UNP.I4 CSX.I3 NSC.I3 ODFL.I3 FDX.I3 UPS.I4 WM.I4 RSG.I3 URI.I3 PWR.I3 J.I2 ACM.I2 MAS.I2 TT.I4 CARR.I3 JCI.I3 LII.I2 WSO.I2 ETN.I4 EMR.I4 PH.I4 ITW.I4 CMI.I3 ROK.I3 DOV.I3 AME.I3 XYL.I3 PNR.I2 GGG.I2 NDSN.I2 AXON.I3 KTOS.I2 AVAV.I2 TDY.I3 HEI.I3 BWXT.I2 VRT.I3 MOD.I2 POWL.I1 RKLB.I2 LUNR.I1 ACHR.I1 JOBY.I1 XOM.E4 CVX.E4 COP.E4 SLB.E3 HAL.E2 BKR.E3 EOG.E4 PSX.E3 MPC.E3 VLO.E3 OXY.E3 DVN.E2 FANG.E3 APA.E1 CTRA.E2 AR.E2 RRC.E2 EQT.E3 CHRD.E1 PR.E2 MTDR.E1 SM.E1 VNOM.E2 TPL.E3 WMB.E3 KMI.E3 OKE.E3 LNG.E3 ET.E3 EPD.E3 TRGP.E3 FSLR.E2 ENPH.E1 SEDG.E1 RUN.E1 PLUG.E1 BE.E2 LEU.E1 CCJ.E3 UEC.E1 UUUU.E1 LIN.M4 APD.M3 SHW.M4 ECL.M3 NUE.M3 STLD.M3 CMC.M1 CLF.M1 AA.M1 X.M2 FCX.M3 SCCO.M3 NEM.M3 GOLD.M3 AEM.M3 MP.M1 ALB.M2 SQM.M2 LAC.M1 DD.M3 DOW.M2 PPG.M3 LYB.M2 CE.M1 EMN.M1 IP.M2 PKG.M2 MLM.M3 VMC.M3 RIO.M4 BHP.M4 VALE.M3 PLD.R4 AMT.R4 EQIX.R4 O.R3 SPG.R3 CCI.R3 DLR.R3 VICI.R3 IRM.R3 WPC.R2 NNN.R1 ADC.R1 EXR.R3 CUBE.R1 AVB.R3 EQR.R2 ESS.R2 MAA.R2 INVH.R2 AMH.R2 PSA.R3 NEE.U4 CEG.U4 VST.U3 NRG.U2 SMR.U1 OKLO.U1 NNE.U1 DUK.U4 SO.U4 D.U3 AEP.U3 SRE.U3 ED.U2 XEL.U3 WEC.U3 ES.U2 PEG.U3 EIX.U2 PCG.U2 AES.U1 EXC.U3';
   var SEC_MAP={'Technology':'T','Communication Services':'S','Consumer Cyclical':'C','Consumer Defensive':'D','Energy':'E','Financial Services':'F','Healthcare':'H','Industrials':'I','Basic Materials':'M','Real Estate':'R','Utilities':'U'};
   var UNI_ARR=UNI.split(' ').map(function(t){ var p=t.split('.'); return {sym:p[0],sec:p[1][0],b:parseInt(p[1][1],10)}; });
+  window.__tbUni=UNI_ARR;   /* 리서치 발굴(nn-rx-data.js)의 후보군으로도 쓴다 */
   function bucketsFor(mn,mx){ var rg=[[0,2],[2,10],[10,50],[50,1e9]], ok=[]; var lo=mn||0, hi=(mx==null||mx<=0)?1e9:mx;
     for(var k=0;k<4;k++){ if(lo<rg[k][1] && hi>rg[k][0]) ok.push(k+1); } return ok; }
   function shuffle(a){ for(var k=a.length-1;k>0;k--){ var r=Math.floor(Math.random()*(k+1)), t=a[k]; a[k]=a[r]; a[r]=t; } return a; }
@@ -3423,6 +3412,6 @@
   else start();
 })();
 </script>
-<script src="nn-relations.js?v=29"></script><script src="nn-conviction.js?v=6"></script><script src="nn-journal.js?v=5"></script><script src="nn-flow.js?v=3"></script><script src="nn-modules.js?v=12"></script><script src="nn-mobilenav.js?v=3"></script><script src="nn-review.js?v=2"></script><script src="nn-fonts.js?v=1"></script><script src="nn-backup.js?v=2"></script><script src="nn-wealth.js?v=5"></script><script src="nn-daily.js?v=6"></script><script src="nn-tradelog.js?v=1"></script><script src="nn-lookup.js?v=6"></script><script src="nn-polish.js?v=5"></script><script src="nn-macronav.js?v=2"></script><script src="nn-quick.js?v=2"></script><script src="nn-route.js?v=2"></script><script src="nn-settings.js?v=3"></script><script src="nn-srs.js?v=5"></script><script src="nn-capture.js?v=3"></script><script src="nn-ticker.js?v=2"></script><script src="nn-masters.js?v=5"></script><script src="nn-notes.js?v=7"></script>
+<script src="nn-relations.js?v=29"></script><script src="nn-conviction.js?v=6"></script><script src="nn-journal.js?v=5"></script><script src="nn-flow.js?v=3"></script><script src="nn-modules.js?v=12"></script><script src="nn-mobilenav.js?v=3"></script><script src="nn-review.js?v=2"></script><script src="nn-fonts.js?v=1"></script><script src="nn-backup.js?v=2"></script><script src="nn-wealth.js?v=5"></script><script src="nn-daily.js?v=6"></script><script src="nn-tradelog.js?v=1"></script><script src="nn-lookup.js?v=6"></script><script src="nn-polish.js?v=5"></script><script src="nn-macronav.js?v=2"></script><script src="nn-quick.js?v=2"></script><script src="nn-route.js?v=3"></script><script src="nn-settings.js?v=3"></script><script src="nn-srs.js?v=5"></script><script src="nn-capture.js?v=3"></script><script src="nn-ticker.js?v=2"></script><script src="nn-masters.js?v=6"></script><script src="nn-rx-data.js?v=1"></script><script src="nn-research.js?v=1"></script><script src="nn-follow.js?v=1"></script><script src="nn-notes.js?v=7"></script>
 </body>
 </html>
