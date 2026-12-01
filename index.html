@@ -94,7 +94,6 @@
       <button class="nbtn nav-trigger">PORTFOLIO<span class="ng-caret">▾</span></button>
       <div class="nav-dropdown">
         <button class="nbtn assets-btn" id="nav-assets" onclick="switchPage('assets')">ASSETS<div class="sh"></div></button>
-        <button class="nbtn conviction-btn" id="nav-conviction" onclick="switchPage('conviction')">CONVICTION<div class="sh"></div></button>
         <button class="nbtn flow-btn" id="nav-flow" onclick="switchPage('flow')">FLOW<div class="sh"></div></button>
       </div>
     </div>
@@ -591,7 +590,7 @@
     <h1 style="font-family:'Pretendard',sans-serif;font-weight:700;font-size:3.2rem;color:#f0ede6;margin-bottom:.5rem;letter-spacing:-.02em;text-shadow:0 0 22px rgba(255,138,122,.3)">종목 분석</h1>
     <p style="font-size:11px;letter-spacing:.16em;color:rgba(255,138,122,.6);font-weight:300">Company Research Notes</p>
     <div class="cove-line" style="max-width:520px;margin-top:18px;margin-bottom:8px;"></div>
-    <p class="hold-desc">갖고 있든 아니든, 공부하는 종목을 모아 생각을 쌓아 둡니다.<br/>종목을 고르면 그 종목의 공부 노트와 차트 · 재무 · 뉴스가 한 화면에 모이고, 노트를 쓴 날의 주가가 함께 남습니다.</p>
+    <p class="hold-desc">갖고 있든 아니든, 공부하는 종목을 모아 생각을 쌓아 둡니다.<br/>종목을 고르면 그 종목의 투자 논거와 공부 노트, 차트 · 재무 · 뉴스가 한 화면에 모이고, 노트를 쓴 날의 주가가 함께 남습니다.</p>
 
 <div class="pf-pane" id="page-portfolio">
     <div class="hold-wrap">
@@ -601,6 +600,7 @@
 
       <section class="hold-detail">
         <div class="stk-trow"><div class="hold-detail-title" id="holdTitle">—</div></div>
+        <div class="stk-th sth-none" id="stkThesis" aria-label="이 종목의 투자 논거"></div>
         <div class="stk-notes" id="stkNotes">
           <div class="stk-nhead" id="stkHead"></div>
           <div class="editor-layout" id="stock-editor-layout">
@@ -1212,7 +1212,7 @@
           <h1 class="as-h1">지식에서 자본까지</h1>
           <p class="as-hsub">Knowledge · Thesis · Capital</p>
           <div class="cove-line fl-line" style="max-width:520px;margin-top:18px;margin-bottom:6px;"></div>
-          <p class="as-hdesc">읽은 것이 어떤 판단이 되고, 그 판단이 어떤 자산이 되었는지 한 장으로 봅니다.<br/>자산 하나를 고르면 그 자산에 닿은 길을 거슬러 올라갑니다.</p>
+          <p class="as-hdesc">읽은 것이 어떤 판단이 되고, 그 판단이 어떤 자산이 되었는지 한 장으로 봅니다.<br/>종목마다 세운 투자 논거를 한눈에 모아 보고, 자산 하나를 고르면 그 자산에 닿은 길을 거슬러 올라갑니다.</p>
         </div>
         <div id="fl-body" class="fl-body"></div>
       </div>
@@ -1623,9 +1623,9 @@
 
     </div>
     </div></div> </div>
-<script src="nn-core.js?v=50"></script>
+<script src="nn-core.js?v=51"></script>
 
-<script src="nn-bill.js?v=2"></script>
+<script src="nn-bill.js?v=3"></script>
 <div id="intelDrawer" class="intel-drawer" contenteditable="false">
   <div class="intel-drawer-header">
     <div class="intel-drawer-title" id="intelDrawerTitle">STOCK RESEARCH DOSSIER</div>
@@ -3433,6 +3433,6 @@
   else start();
 })();
 </script>
-<script src="nn-relations.js?v=30"></script><script src="nn-conviction.js?v=6"></script><script src="nn-journal.js?v=5"></script><script src="nn-flow.js?v=4"></script><script src="nn-modules.js?v=12"></script><script src="nn-mobilenav.js?v=3"></script><script src="nn-review.js?v=2"></script><script src="nn-fonts.js?v=1"></script><script src="nn-backup.js?v=2"></script><script src="nn-stocks.js?v=1"></script><script src="nn-daily.js?v=7"></script><script src="nn-glance.js?v=1"></script><script src="nn-tradelog.js?v=1"></script><script src="nn-lookup.js?v=6"></script><script src="nn-polish.js?v=6"></script><script src="nn-macronav.js?v=3"></script><script src="nn-quick.js?v=3"></script><script src="nn-route.js?v=4"></script><script src="nn-settings.js?v=4"></script><script src="nn-srs.js?v=6"></script><script src="nn-capture.js?v=3"></script><script src="nn-ticker.js?v=3"></script><script src="nn-masters.js?v=6"></script><script src="nn-rx-data.js?v=2"></script><script src="nn-research.js?v=2"></script><script src="nn-follow.js?v=2"></script><script src="nn-notes.js?v=8"></script>
+<script src="nn-relations.js?v=31"></script><script src="nn-conviction.js?v=7"></script><script src="nn-journal.js?v=6"></script><script src="nn-flow.js?v=5"></script><script src="nn-modules.js?v=13"></script><script src="nn-mobilenav.js?v=4"></script><script src="nn-review.js?v=3"></script><script src="nn-fonts.js?v=1"></script><script src="nn-backup.js?v=2"></script><script src="nn-stocks.js?v=2"></script><script src="nn-daily.js?v=7"></script><script src="nn-glance.js?v=1"></script><script src="nn-tradelog.js?v=2"></script><script src="nn-lookup.js?v=6"></script><script src="nn-polish.js?v=6"></script><script src="nn-macronav.js?v=3"></script><script src="nn-quick.js?v=3"></script><script src="nn-route.js?v=4"></script><script src="nn-settings.js?v=4"></script><script src="nn-srs.js?v=6"></script><script src="nn-capture.js?v=3"></script><script src="nn-ticker.js?v=4"></script><script src="nn-masters.js?v=6"></script><script src="nn-rx-data.js?v=2"></script><script src="nn-research.js?v=2"></script><script src="nn-follow.js?v=3"></script><script src="nn-notes.js?v=9"></script>
 </body>
 </html>

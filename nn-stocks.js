@@ -30,7 +30,20 @@
      · 편집기 모양은 ECONOMICS 칸의 규칙을 복제해 쓴다(일기와 같은 방식 — 경제 칸 디자인을 고치면 따라온다).
 
    예전 이름으로 불러도 이 칸으로 온다 — switchPage('portfolio') · 주소 #/assets/holdings · 검색창 '종목 분석'(nn-notes · nn-route · nn-core)
-   window.__nnStocks = { open(tkOrSym), openNote(id), newNote(), write(tk), addTicker(tk, nm), notesOf(tk), current(), refresh(), quote(it), type:'stock' }
+   window.__nnStocks = { open(tkOrSym), openNote(id), newNote(), write(tk), addTicker(tk, nm), notesOf(tk), current(), refresh(), quote(it), type:'stock',
+                         thesis(id), newThesis(tk), renderThesis() }
+
+   2026-12-01 v2 — 종목 맨 위 '투자 논거' 카드 (CONVICTION 탭을 없애고 논거를 종목 페이지로 · 회장님 결정 A)
+     제목 줄 바로 아래(#stkThesis) · 공부 노트 위. 한 종목 = 한 페이지: 판단(위) + 공부(아래), 날짜별 생각은 일기.
+     · 카드: 상태(색 띠) · 확신 ●●●●○ · 다음 점검(D-n · 지나면 빨갛게) · 제목 · 한 줄 요약 ·
+             왜 믿는가 / 무엇이 위험한가 / 이러면 판다(깨지는 조건) 세 칸 · 생각이 변해 온 기록(상태 이력 가로 줄 + 최근 메모) ·
+             [상태 바꾸기] [고치기] · 기록 더 보기(그 종목 매매 기록 · 이 종목이 나온 일기 · 맥락) · 이 종목의 다른 논거 · [＋ 새 논거] · 삭제
+     · 논거가 없으면 한 줄 안내 + [＋ 논거 세우기](종목 코드가 채워진 편집 창).
+     · 한 종목에 논거가 여럿이면 살아 있는 것(정리 · 깨짐 아님) 중 최근 것을 보여 주고 나머지는 칩으로.
+     · 데이터는 예전 그대로 nn_conviction_v1 (편집 · 상태 창도 nn-conviction.js 그대로). 저장 알림 nn:thesis 를 듣고 다시 그린다.
+     · window.__nnThesisGo(id) — 다른 곳(홈 REVIEW DUE · 검색창 · FLOW · 맥락 · 종목 한 장 · 리서치 · 일지)에서 논거를 열면
+       그 종목 페이지로 와서 카드를 보여 준다. 목록에 없는 종목이면 추가 창을 띄운다.
+     · 왼쪽 목록에 논거 표시(상태 색 '논거') · '목록에 없는 종목' 칩에 논거만 있는 종목도.
    로딩 순서: … → nn-backup.js → nn-stocks.js → nn-daily.js → … → nn-notes.js
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -96,6 +109,9 @@
     return m;
   }
   function counts(){ var c = {}; notesAll().forEach(function(n){ var t = up(n && n.tk); if (t) c[t] = (c[t] || 0) + 1; }); return c; }
+  function CV(){ return window.__nnConv; }
+  function thesesOf(tk){ var c = CV(); if (!c) return []; try { return c.forAssetSorted ? c.forAssetSorted(tk) : c.forAsset(tk); } catch(e) { return []; } }
+  function thCounts(){ var c = {}, cv = CV(); if (!cv) return c; try { cv.all().forEach(function(x){ var t = up(x && x.asset); if (t) c[t] = (c[t] || 0) + 1; }); } catch(e) {} return c; }
   function paneShown(){
     var pane = document.getElementById('page-stock'), pg = document.getElementById('page-notes');
     return !!(pane && pane.style.display !== 'none' && pg && pg.classList.contains('active'));
@@ -350,25 +366,29 @@
   /* ══════════ 목록(왼쪽) 꾸미기 — 보유 · 노트 수 · 목록에서 뺀 종목 · 가졌는데 목록에 없는 종목 ══════════ */
   function decorate(){
     var side = document.getElementById('holdSide'); if (!side) return;
-    var hm = heldMap(), cnt = counts(), H = items(), bySym = {};
+    var hm = heldMap(), cnt = counts(), tc = thCounts(), H = items(), bySym = {};
     H.forEach(function(h){ if (h && h.sym) bySym[h.sym] = h; });
     side.querySelectorAll('.hold-item').forEach(function(b){
       var it = bySym[b.getAttribute('data-sym')]; if (!it) return;
       var tk = up(it.tk), box = b.querySelector('.stk-bd');
-      var html = (hm[tk] ? '<i class="own">보유</i>' : '') + (cnt[tk] ? '<i class="nc">노트 ' + cnt[tk] + '</i>' : '');
+      var th = tc[tk] ? thesesOf(tk)[0] : null, ts = th && CV() ? CV().statusOf(th.status) : null;
+      var html = (hm[tk] ? '<i class="own">보유</i>' : '')
+        + (ts ? '<i class="cvb" style="--c:' + esc(ts.c) + '" title="투자 논거 · ' + esc(ts.lb) + '">논거</i>' : '')
+        + (cnt[tk] ? '<i class="nc">노트 ' + cnt[tk] + '</i>' : '');
       if (!html){ if (box) box.remove(); return; }
       if (!box){ box = document.createElement('span'); box.className = 'stk-bd'; var nm = b.querySelector('.hold-nm'); b.insertBefore(box, nm ? nm.nextSibling : null); }
       if (box.innerHTML !== html) box.innerHTML = html;
     });
     /* 목록에서 뺀 종목의 노트 */
     var inList = {}; H.forEach(function(h){ if (h) inList[up(h.tk)] = 1; });
-    var orph = Object.keys(cnt).filter(function(t){ return !inList[t]; }).sort();
+    var all = {}; Object.keys(cnt).forEach(function(t){ all[t] = 1; }); Object.keys(tc).forEach(function(t){ all[t] = 1; });
+    var orph = Object.keys(all).filter(function(t){ return !inList[t]; }).sort();
     var el = side.querySelector('.stk-orph');
     if (!orph.length){ if (el) el.remove(); }
     else {
       if (!el){ el = document.createElement('div'); el.className = 'stk-orph'; side.appendChild(el); }
-      var oh = '<div class="so-h">목록에서 뺀 종목의 노트 <span>누르면 목록에 되살려요</span></div>'
-        + orph.map(function(t){ return '<button type="button" class="so-b" data-tk="' + esc(t) + '">' + esc(t) + '<i>' + cnt[t] + '</i></button>'; }).join('');
+      var oh = '<div class="so-h">목록에 없는 종목의 노트 · 논거 <span>누르면 목록에 되살려요</span></div>'
+        + orph.map(function(t){ return '<button type="button" class="so-b" data-tk="' + esc(t) + '">' + esc(t) + '<i>' + [cnt[t] ? '노트 ' + cnt[t] : '', tc[t] ? '논거 ' + tc[t] : ''].filter(Boolean).join(' · ') + '</i></button>'; }).join('');
       if (el.innerHTML !== oh) el.innerHTML = oh;
     }
     renderLink(hm, inList);
@@ -376,7 +396,7 @@
   function revive(tk){
     tk = up(tk);
     var n = notesOf(tk)[0];
-    if (!n) return false;
+    if (!n){ if (thesesOf(tk).length) openAdd(tk, ''); return false; }   /* 논거만 있는 종목 — 거래소를 골라 넣는다 */
     if (!n.sym || n.sym.indexOf(':') < 0){ openAdd(tk, n.nm || ''); return false; }
     var H = window.HOLDINGS;
     if (!Array.isArray(H) || typeof window.holdSaveAll !== 'function') return false;
@@ -423,10 +443,166 @@
     }
   }
 
+  /* ══════════ 투자 논거 카드 (2026-12-01 v2 · CONVICTION 탭 → 종목 페이지) ══════════ */
+  var TH = { shown:{}, more:false };               /* shown[티커] = 사용자가 고른 논거 id */
+  var DONE = { closed:1, broken:1 };
+  var CV_LB = ['', '거의 확신 없음', '조금 믿는다', '보통', '꽤 믿는다', '매우 확신한다'];
+  function stOf(k){ var c = CV(); return c ? c.statusOf(k) : { k:k, lb:k, c:'#9ba8b5' }; }
+  function dots(n){ var h = ''; for (var i = 1; i <= 5; i++) h += '<i' + (i <= n ? ' class="on"' : '') + '></i>'; return h; }
+  function reviewTag(x){
+    if (!x.nextReview || DONE[x.status]) return '';
+    var d0 = new Date(today() + 'T00:00:00'), d1 = new Date(String(x.nextReview) + 'T00:00:00');
+    var diff = Math.round((d1 - d0) / 86400000);
+    if (!isFinite(diff)) return '';
+    if (diff < 0) return '<span class="sth-rv od" title="다음 점검일 ' + esc(x.nextReview) + '">점검할 때 지남 · ' + (-diff) + '일</span>';
+    if (diff === 0) return '<span class="sth-rv od" title="다음 점검일 ' + esc(x.nextReview) + '">오늘 점검</span>';
+    return '<span class="sth-rv" title="다음 점검일 ' + esc(x.nextReview) + '">다음 점검 ' + esc(when(x.nextReview)) + ' · D-' + diff + '</span>';
+  }
+  function col(title, arr, cls, emptyTxt){
+    var a = Array.isArray(arr) ? arr.filter(function(v){ return String(v || '').trim(); }) : [];
+    return '<div class="sth-col ' + cls + '"><div class="sth-ct">' + title + '</div>'
+      + (a.length ? '<ul>' + a.map(function(v){ return '<li>' + esc(v) + '</li>'; }).join('') + '</ul>'
+                  : '<div class="sth-ce">' + emptyTxt + '</div>')
+      + '</div>';
+  }
+  function histHtml(x){
+    var h = Array.isArray(x.history) ? x.history : [];
+    if (!h.length) return '';
+    var show = h.slice(-6), cut = h.length - show.length, last = h[h.length - 1];
+    return '<div class="sth-hist"><span class="sth-hl">생각이 변해 온 기록</span><ol>'
+      + (cut > 0 ? '<li class="sth-hcut">이전 ' + cut + '</li>' : '')
+      + show.map(function(e, i){
+          var s0 = stOf(e.status), isLast = (i === show.length - 1);
+          return '<li' + (isLast ? ' class="now"' : '') + ' style="--c:' + esc(s0.c) + '" title="' + esc(e.date + ' · ' + s0.lb + (e.note ? ' — ' + e.note : '')) + '">'
+            + '<b>' + esc(s0.lb) + '</b><i>' + esc(String(e.date || '').slice(2).replace(/-/g, '.')) + '</i></li>';
+        }).join('')
+      + '</ol>' + (last && last.note ? '<div class="sth-hn"><span>' + esc(String(last.date || '')) + '</span>' + esc(last.note) + '</div>' : '')
+      + '</div>';
+  }
+  function renderThesis(){
+    var box = document.getElementById('stkThesis'); if (!box) return;
+    var it = curItem(), c = CV();
+    if (!it || !c){ box.className = 'stk-th sth-none'; box.innerHTML = ''; box.removeAttribute('data-tk'); return; }
+    var tk = up(it.tk), list = thesesOf(tk);
+    box.setAttribute('data-tk', tk);
+    if (!list.length){
+      box.className = 'stk-th sth-empty';
+      box.removeAttribute('data-id');
+      box.style.removeProperty('--c');
+      var eh = '<div class="sth-eh"><span class="sth-lb">투자 논거</span><span class="sth-en">THESIS</span></div>'
+        + '<div class="sth-e">아직 <b>' + esc(tk) + '</b>의 논거가 없어요 — <b>왜 믿는지 · 무엇이 위험한지 · 이러면 판다</b>를 한 장으로 남겨 두면, 흔들릴 때 무엇을 다시 볼지 알 수 있어요.</div>'
+        + '<button type="button" class="sth-new" data-th="new">＋ 논거 세우기</button>';
+      if (box.__h !== eh){ box.innerHTML = eh; box.__h = eh; }
+      return;
+    }
+    var x = null, want = TH.shown[tk];
+    for (var i = 0; i < list.length; i++) if (list[i].id === want){ x = list[i]; break; }
+    if (!x) x = list[0];
+    var s = stOf(x.status), cv = Math.max(1, Math.min(5, parseInt(x.conviction, 10) || 3));
+    var others = list.filter(function(o){ return o.id !== x.id; });
+    var J = window.__nnJournal, trades = 0;
+    try { trades = J && J.forAsset ? J.forAsset(tk).length : 0; } catch(e) {}
+    var h = '<div class="sth-h">'
+      +   '<span class="sth-lb">투자 논거</span><span class="sth-en">THESIS</span>'
+      +   '<span class="sth-st">' + esc(s.lb) + '</span>'
+      +   '<span class="sth-cv" title="확신 ' + cv + '/5 · ' + esc(CV_LB[cv]) + '">' + dots(cv) + '<em>' + esc(CV_LB[cv]) + '</em></span>'
+      +   reviewTag(x)
+      +   '<span class="sth-acts"><button type="button" data-th="status">상태 바꾸기</button><button type="button" data-th="edit">고치기</button></span>'
+      + '</div>'
+      + '<div class="sth-t">' + esc(x.title || '제목 없는 논거') + '</div>'
+      + (x.summary ? '<div class="sth-s">' + esc(x.summary) + '</div>' : '')
+      + '<div class="sth-cols">'
+      +   col('왜 믿는가', x.believe, 'bl', '아직 적지 않았어요')
+      +   col('무엇이 위험한가', x.risks, 'rk', '아직 적지 않았어요')
+      +   col('이러면 판다 · 깨지는 조건', x.breaks, 'br', '가장 중요한 칸이에요 — [고치기]에서 적어 두세요')
+      + '</div>'
+      + histHtml(x)
+      + '<div class="sth-foot">'
+      +   '<button type="button" class="sth-tg' + (TH.more ? ' on' : '') + '" data-th="more" aria-expanded="' + (TH.more ? 'true' : 'false') + '">'
+      +     '기록 더 보기 <span>매매 ' + trades + ' · 일기 · 맥락</span><i>' + (TH.more ? '▴' : '▾') + '</i></button>'
+      +   (others.length ? '<span class="sth-oth"><span>이 종목의 다른 논거</span>' + others.map(function(o){
+            var so = stOf(o.status);
+            return '<button type="button" data-th="pick" data-id="' + esc(o.id) + '" style="--c:' + esc(so.c) + '" title="' + esc(so.lb) + '"><i></i>' + esc(o.title || '제목 없는 논거') + '</button>';
+          }).join('') + '</span>' : '')
+      +   '<span class="sth-fr"><button type="button" data-th="new">＋ 새 논거</button><button type="button" class="sth-del" data-th="del">삭제</button></span>'
+      + '</div>'
+      + (TH.more ? '<div class="sth-more"><div class="sth-mx" data-k="trade"></div><div class="sth-mx" data-k="diary"></div><div class="sth-mx" data-k="rel"></div></div>' : '');
+    box.className = 'stk-th' + (DONE[x.status] ? ' sth-done' : '');
+    box.setAttribute('data-id', x.id);
+    box.style.setProperty('--c', s.c);
+    box.innerHTML = h; box.__h = null;
+    if (TH.more){
+      try { var tb = box.querySelector('.sth-mx[data-k="trade"]'); if (tb && window.__nnTradeLog && window.__nnTradeLog.block) tb.innerHTML = window.__nnTradeLog.block(tk); } catch(e) {}
+      try { var dy = box.querySelector('.sth-mx[data-k="diary"]'); if (dy && window.__nnTicker && window.__nnTicker.diaryBlock) dy.appendChild(window.__nnTicker.diaryBlock(tk, x.id)); } catch(e) {}
+      try { var rl = box.querySelector('.sth-mx[data-k="rel"]'); if (rl && window.__nnRelPanel) rl.appendChild(window.__nnRelPanel('thesis:' + x.id)); } catch(e) {}
+    }
+  }
+  function toThesis(){
+    var box = document.getElementById('stkThesis'); if (!box) return;
+    try {
+      var r = box.getBoundingClientRect();
+      if (r.top < 60 || r.top > window.innerHeight * 0.55) window.scrollTo({ top: Math.max(0, window.pageYOffset + r.top - 84), behavior: 'smooth' });
+    } catch(x) {}
+  }
+  function bindThesis(){
+    var box = document.getElementById('stkThesis');
+    if (!box || box.__stk) return;
+    box.__stk = true;
+    box.addEventListener('click', function(e){
+      var b = e.target.closest ? e.target.closest('[data-th]') : null;
+      if (!b || !box.contains(b)) return;
+      var act = b.getAttribute('data-th'), id = box.getAttribute('data-id'), tk = box.getAttribute('data-tk');
+      if (act === 'new'){ if (window.__nnConvEditor) window.__nnConvEditor(null, { asset: tk }); return; }
+      if (act === 'edit' && id){ if (window.__nnConvEditor) window.__nnConvEditor(id); return; }
+      if (act === 'status' && id){ if (window.__nnConvStatus) window.__nnConvStatus(id); return; }
+      if (act === 'del' && id){ if (window.__nnConvDelete) window.__nnConvDelete(id); return; }
+      if (act === 'pick'){ TH.shown[tk] = b.getAttribute('data-id'); renderThesis(); return; }
+      if (act === 'more'){ TH.more = !TH.more; renderThesis(); return; }
+    });
+  }
+  /* 다른 곳에서 논거 하나를 연다 — 그 종목 페이지로 와서 카드를 보여 준다 */
+  function thesisGo(id){
+    var c = CV(), x = c && c.byId ? c.byId(id) : null;
+    if (!x) return false;
+    var tk = up(x.asset);
+    if (!tk){ if (window.__nnThesisBoard) window.__nnThesisBoard(id); return false; }
+    TH.shown[tk] = id;
+    show();
+    whenReady(function(){
+      var hit = itemOf(tk), k = KN();
+      if (!hit){
+        renderThesis();
+        toast(tk + ' 은(는) 아직 종목 목록에 없어요 — 넣으면 이 논거를 종목 페이지에서 볼 수 있어요');
+        openAdd(tk, '');
+        return;
+      }
+      if (k && k.activeIds && k.activeIds[T]){ var n = find(k.activeIds[T]); if (!n || up(n.tk) !== tk) k.closeEditor(T); }
+      var cur = curItem();
+      if (!cur || up(cur.tk) !== tk) window.loadHolding(hit.sym); else renderThesis();
+      setTimeout(toThesis, 160);
+    });
+    return true;
+  }
+  /* 종목 하나에 새 논거 — 그 종목 페이지에서 편집 창 (목록에 없으면 저장 뒤 추가 창) */
+  function newThesis(tk){
+    tk = up(tk); if (!tk) return;
+    var ed = function(after){ if (window.__nnConvEditor) window.__nnConvEditor(null, after ? { asset: tk, after: after } : { asset: tk }); };
+    show();
+    whenReady(function(){
+      var hit = itemOf(tk);
+      if (!hit){ ed(function(res){ if (res && res.id) setTimeout(function(){ thesisGo(res.id); }, 60); }); return; }
+      var cur = curItem();
+      if (!cur || up(cur.tk) !== tk) window.loadHolding(hit.sym);
+      setTimeout(function(){ toThesis(); ed(null); }, 160);
+    });
+  }
+  window.__nnThesisGo = thesisGo;
+
   /* ══════════ 엮기 ══════════ */
   /* 종목이 바뀌었다(nn:holding) — 다른 종목의 노트를 쓰던 중이면 그 종목 노트 목록으로 */
   function onTicker(){
     var k = KN(); if (!k || !ensureBucket()) return;
+    try { renderThesis(); } catch(e) {}
     var it = curItem(), id = k.activeIds[T];
     if (id){
       var n = find(id);
@@ -489,6 +665,7 @@
     st.inited = true;
     try { if (typeof window.initHoldings === 'function') window.initHoldings(); } catch(e) {}
     try { decorate(); } catch(e) {}
+    try { renderThesis(); } catch(e) {}
     if (first){
       var k = KN();
       try { if (k.activeIds && k.activeIds[T]) k.renderEditor(T); else k.renderSidebar(T); } catch(e) {}
@@ -559,7 +736,28 @@
         window.addEventListener('nn:holding', function(){ try { onTicker(); } catch(e) {} });
         window.addEventListener('nn:hold-side', function(){ try { bindSide(); decorate(); } catch(e) {} });
         window.addEventListener('nn:vault-reloaded', function(){ try { ensureBucket(); decorate(); paintHead(); } catch(e) {} });
-        window.addEventListener('storage', function(e){ if (e && e.key === 'nn_assets_v1') try { decorate(); paintHead(); } catch(x) {} });
+        window.addEventListener('storage', function(e){
+          if (e && e.key === 'nn_assets_v1') try { decorate(); paintHead(); } catch(x) {}
+          if (e && (e.key === 'nn_conviction_v1' || e.key === 'nn_journal_v1')) try { decorate(); renderThesis(); } catch(x) {}
+        });
+        /* 논거가 바뀌면(어디서 고쳤든) 카드 · 목록 표시를 다시 */
+        window.addEventListener('nn:thesis', function(){ try { renderThesis(); if (st.inited) decorate(); } catch(e) {} });
+        /* 다른 기기에서 고친 논거가 클라우드로 들어오면(nn:sync) — 바뀌었을 때만 다시 */
+        var cvRaw = null;
+        try { cvRaw = localStorage.getItem('nn_conviction_v1'); } catch(e) {}
+        window.addEventListener('nn:sync', function(){ setTimeout(function(){ try { var r = localStorage.getItem('nn_conviction_v1'); if (r !== cvRaw){ cvRaw = r; renderThesis(); if (st.inited) decorate(); } } catch(e) {} }, 300); });
+        /* 매매 기록 · 복기 창을 닫으면 카드의 '매매 n' · 펼친 기록을 다시 (그 창들은 따로 알리지 않는다) */
+        try {
+          new MutationObserver(function(ms){
+            for (var i = 0; i < ms.length; i++){
+              var rm = ms[i].removedNodes;
+              for (var j = 0; j < rm.length; j++){
+                if (rm[j].classList && rm[j].classList.contains('hub-modal-ov') && paneShown()){ setTimeout(function(){ try { renderThesis(); } catch(e) {} }, 30); return; }
+              }
+            }
+          }).observe(document.body, { childList: true });
+        } catch(e) {}
+        bindThesis();
         if (paneShown()) onShow();
         return;
       }
@@ -572,8 +770,9 @@
 
   window.__nnStocks = {
     open: open, openNote: openNote, newNote: newNote, write: write, addTicker: addTicker, notesOf: notesOf, current: curItem,
-    refresh: function(){ try { decorate(); renderGallery(); } catch(e) {} },
-    quote: quoteOf, type: T, state: st
+    refresh: function(){ try { decorate(); renderGallery(); renderThesis(); } catch(e) {} },
+    quote: quoteOf, type: T, state: st,
+    thesis: thesisGo, newThesis: newThesis, renderThesis: renderThesis, thesisState: TH
   };
 })();
 
@@ -714,7 +913,80 @@
   '  .stk-nhead .sh-new{margin-left:0}',
   '  .stk-snap .ss-v{font-size:22px}',
   '}',
-  '@media (max-width:520px){.sg-grid{grid-template-columns:1fr}.stk-snap .ss-g{grid-template-columns:1fr}}'
+  '@media (max-width:520px){.sg-grid{grid-template-columns:1fr}.stk-snap .ss-g{grid-template-columns:1fr}}',
+
+  /* ══ ⑤ 투자 논거 카드 (2026-12-01 v2) — 제목 줄 아래 · 공부 노트 위 ══ */
+  '.stk-th{position:relative;margin:6px 0 24px;padding:16px 20px 13px 24px;border-radius:14px;font-family:\'Pretendard\',sans-serif;scroll-margin-top:84px;--c:' + H + ';',
+  '  background:linear-gradient(180deg,rgba(24,18,18,.86),rgba(14,12,13,.82));border:1px solid rgba(255,255,255,.1);box-shadow:0 14px 34px -22px rgba(0,0,0,.9)}',
+  '.stk-th::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--c);box-shadow:0 0 12px var(--c)}',
+  '.stk-th.sth-none{display:none}',
+  '.stk-th button{font-family:inherit}',
+  '.sth-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-bottom:9px}',
+  '.sth-lb{font:800 13.5px/1.2 \'Pretendard\',sans-serif;color:#f5f2ec;letter-spacing:-.01em;text-shadow:0 1px 4px rgba(0,0,0,.8)}',
+  '.sth-en{font:400 11px/1 \'Bebas Neue\',sans-serif;letter-spacing:.24em;color:rgba(255,194,184,.72);margin-left:-3px}',
+  '.sth-st{font:700 11px/1 \'Pretendard\',sans-serif;color:var(--c);border:1px solid var(--c);border-radius:999px;padding:4px 10px;background:rgba(0,0,0,.25)}',
+  '.sth-cv{display:inline-flex;align-items:center;gap:3px}',
+  '.sth-cv i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.14)}',
+  '.sth-cv i.on{background:rgba(255,236,226,.9)}',
+  '.sth-cv em{font-style:normal;font-size:11px;color:rgba(255,255,255,.5);margin-left:5px}',
+  '.sth-rv{font:600 11px/1 \'Pretendard\',sans-serif;color:rgba(255,255,255,.6);padding:4px 9px;border-radius:999px;background:rgba(255,255,255,.05);font-variant-numeric:tabular-nums}',
+  '.sth-rv.od{color:#ffb4a8;background:rgba(255,91,91,.12);box-shadow:inset 0 0 0 1px rgba(255,91,91,.38)}',
+  '.sth-acts{margin-left:auto;display:inline-flex;gap:6px}',
+  '.sth-acts button,.sth-fr button,.sth-new,.sth-tg,.sth-oth button{cursor:pointer;font:600 11.5px/1 \'Pretendard\',sans-serif;color:rgba(255,255,255,.8);background:rgba(255,255,255,.05);',
+  '  border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 12px;transition:background .15s,border-color .15s,color .15s}',
+  '.sth-acts button:hover,.sth-fr button:hover,.sth-new:hover,.sth-tg:hover,.sth-oth button:hover{color:#fff;border-color:rgba(' + C + ',.65);background:rgba(' + C + ',.14)}',
+  '.sth-t{font:800 19px/1.35 \'Pretendard\',sans-serif;color:#f7f4ee;letter-spacing:-.015em;margin:2px 0 3px;text-shadow:0 1px 6px rgba(0,0,0,.6)}',
+  '.sth-s{font:400 13px/1.6 \'Pretendard\',sans-serif;color:rgba(255,255,255,.68)}',
+  '.sth-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:13px 0 12px}',
+  '.sth-col{background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:10px 12px 8px;min-width:0}',
+  '.sth-ct{font:700 11px/1.3 \'Pretendard\',sans-serif;letter-spacing:.02em;color:rgba(255,255,255,.58);margin-bottom:6px}',
+  '.sth-col ul{margin:0;padding-left:16px}',
+  '.sth-col li{font:400 12.5px/1.62 \'Pretendard\',sans-serif;color:rgba(255,255,255,.82);margin:1px 0;overflow-wrap:anywhere}',
+  '.sth-col.br{background:rgba(255,91,91,.07);border-color:rgba(255,120,110,.28)}',
+  '.sth-col.br .sth-ct{color:#ffa196}',
+  '.sth-col.br li{color:#ffd0c8}',
+  '.sth-ce{font:400 12px/1.55 \'Pretendard\',sans-serif;color:rgba(255,255,255,.36);padding:1px 0 3px}',
+  '.sth-hist{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0 10px}',
+  '.sth-hl{font:700 11px/1.3 \'Pretendard\',sans-serif;color:rgba(255,255,255,.5)}',
+  '.sth-hist ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px}',
+  '.sth-hist li{position:relative;display:inline-flex;align-items:baseline;gap:5px;font:700 11px/1.2 \'Pretendard\',sans-serif;color:var(--c);padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.04);cursor:default}',
+  '.sth-hist li+li::before{content:"\\2192";position:absolute;left:-14px;color:rgba(255,255,255,.28);font-weight:400}',
+  '.sth-hist li i{font-style:normal;font-weight:400;font-size:10.5px;color:rgba(255,255,255,.42);font-variant-numeric:tabular-nums}',
+  '.sth-hist li.now{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px var(--c)}',
+  '.sth-hist li.sth-hcut{color:rgba(255,255,255,.4)}',
+  '.sth-hn{flex:1 1 100%;font:400 12px/1.6 \'Pretendard\',sans-serif;color:rgba(255,255,255,.62)}',
+  '.sth-hn span{color:rgba(255,255,255,.38);margin-right:8px;font-variant-numeric:tabular-nums}',
+  '.sth-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding-top:11px;border-top:1px solid rgba(255,255,255,.07)}',
+  '.sth-tg span{font-weight:400;color:rgba(255,255,255,.45);margin-left:4px}',
+  '.sth-tg i{font-style:normal;margin-left:6px;color:rgba(255,255,255,.5)}',
+  '.sth-tg.on{border-color:rgba(' + C + ',.5);background:rgba(' + C + ',.1)}',
+  '.sth-oth{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}',
+  '.sth-oth>span{font:500 11px/1 \'Pretendard\',sans-serif;color:rgba(255,255,255,.45)}',
+  '.sth-oth button{display:inline-flex;align-items:center;gap:6px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  '.sth-oth button i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--c)}',
+  '.sth-fr{margin-left:auto;display:inline-flex;gap:6px}',
+  '.sth-fr .sth-del{color:rgba(255,170,160,.85);border-color:rgba(255,91,91,.28);background:transparent}',
+  '.sth-fr .sth-del:hover{color:#fff;border-color:#ff5b5b;background:rgba(255,91,91,.16)}',
+  '.sth-more{margin-top:14px;display:flex;flex-direction:column;gap:10px}',
+  '.sth-more .cv-blk{margin-bottom:4px}',
+  '.sth-more .sth-mx:empty{display:none}',
+  '.stk-th.sth-done .sth-t,.stk-th.sth-done .sth-cols{opacity:.78}',
+  /* 논거가 아직 없을 때 — 한 줄 */
+  '.stk-th.sth-empty{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:13px 18px 13px 24px}',
+  '.stk-th.sth-empty::before{opacity:.55}',
+  '.sth-eh{display:inline-flex;align-items:baseline;gap:8px}',
+  '.sth-e{flex:1 1 380px;font:400 12.5px/1.6 \'Pretendard\',sans-serif;color:rgba(255,255,255,.64)}',
+  '.sth-e b{color:#ffd8d0;font-weight:600}',
+  '.sth-new{color:#ffe1da!important;border-color:rgba(' + C + ',.55)!important;background:rgba(' + C + ',.14)!important}',
+  /* 왼쪽 목록의 '논거' 표시 — 상태 색 */
+  '.hold-item .stk-bd .cvb{color:var(--c);background:rgba(0,0,0,.25);border:1px solid var(--c)}',
+  '@media (max-width:760px){',
+  '  .stk-th{padding:14px 14px 12px 18px}',
+  '  .sth-cols{grid-template-columns:1fr;gap:8px}',
+  '  .sth-acts{margin-left:0;flex:1 1 100%}',
+  '  .sth-t{font-size:17px}',
+  '  .sth-fr{margin-left:0}',
+  '}'
   ].join('\n');
 
   /* ECONOMICS 칸 모양을 통째로 물려받는다(일기와 같은 방식) — 편집기 흰 종이 · 툴바 · 제목 칸 …

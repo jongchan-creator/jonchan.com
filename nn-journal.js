@@ -422,9 +422,9 @@
       else run();
     };
     var tg = el.querySelector('.jn-th-go');
-    if(tg) tg.onclick = function(){
-      if(typeof switchPage === 'function') switchPage('conviction');
-      setTimeout(function(){ if(window.__nnConvOpen) window.__nnConvOpen(tg.getAttribute('data-t')); }, 260);
+    if(tg) tg.onclick = function(){   /* 2026-12-01: 그 종목 페이지의 논거 카드로 */
+      if(window.__nnConvOpen) window.__nnConvOpen(tg.getAttribute('data-t'));
+      else if(typeof switchPage === 'function') switchPage('conviction');
     };
     try{
       var rel = el.querySelector('#jnRel');

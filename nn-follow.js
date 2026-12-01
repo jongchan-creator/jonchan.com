@@ -668,7 +668,7 @@
     var k = keyOf(it), memo = (ls(MEMO, {}) || {})[k] || '';
     var th = it.market !== 'crypto' ? theses(String(it.sym).toUpperCase()) : [];
     var STN = (window.__nnConv && window.__nnConv.STATUS) || null;
-    var stName = function(s){ if (!STN) return s; var x = STN[s] || (Array.isArray(STN) ? STN.filter(function(z){ return z && (z.id === s || z.k === s); })[0] : null); return (x && (x.label || x.name || x.ko)) || s; };
+    var stName = function(s){ if (!STN) return s; var x = Array.isArray(STN) ? STN.filter(function(z){ return z && (z.id === s || z.k === s); })[0] : STN[s]; return (x && (x.lb || x.label || x.name || x.ko)) || s; };
     return '<div class="fu-memo"><textarea id="fuMemo" placeholder="왜 관심이 갔는지 · 확인할 것 · 실적 발표 때 볼 숫자 — 자동 저장 (MACRO 관심종목 메모와 같은 칸)">' + esc(memo) + '</textarea><div class="ms" id="fuMemoSt">' + (memo ? '저장됨' : '') + '</div></div>'
       + (it.market !== 'crypto' ? '<div class="fu-th"><div class="hh">이 종목의 논거 (CONVICTION) ' + th.length + '<button type="button" data-fu="thesis">＋ 논거 쓰기</button></div>'
         + (th.length ? th.map(function(x){ return '<div class="it"><span>' + esc(x.title || x.asset) + '</span><span style="color:rgba(240,237,230,.45);font-size:11.5px">' + esc(stName(x.status)) + ' · ' + esc(String(x.updatedAt || '').slice(0, 10)) + '</span><button type="button" data-fu="open-th" data-id="' + esc(x.id) + '">열기</button></div>'; }).join('') : '<div class="fu-note">아직 논거가 없어요. "나는 왜 이걸 사는가"와 깨지는 조건을 적어 두면 단계가 <b>논거</b>로 올라가요.</div>')
@@ -732,12 +732,11 @@
       case 'rm': if (sel) remove(keyOf(sel)); break;
       case 'term': if (sel && window.openResearch) window.openResearch(sel.sym); break;
       case 'co': if (sel && window.__nnCompany) window.__nnCompany.open(sel.sym, meta(keyOf(sel)).nm || ''); break;
-      case 'thesis':
+      case 'thesis':   /* 그 자리에서 편집 창 — 저장하면 nn:thesis 를 듣고 아래 목록을 다시 그린다 */
         if (!sel) break;
         if (window.__nnConvEditor) window.__nnConvEditor(null, { asset: String(sel.sym).toUpperCase() });
-        else if (window.switchPage) window.switchPage('conviction');
         break;
-      case 'open-th': if (window.__nnConvOpen) window.__nnConvOpen(b.getAttribute('data-id')); break;
+      case 'open-th': if (window.__nnConvOpen) window.__nnConvOpen(b.getAttribute('data-id')); break;   /* → 그 종목 페이지의 논거 카드 (2026-12-01) */
     }
   }
   function onChange(e){
@@ -768,6 +767,8 @@
   document.addEventListener('visibilitychange', function(){ if (!document.hidden && F.shown){ F.qAt = 0; tick(); } });
   window.addEventListener('storage', function(e){ if (e.key === WL || e.key === MK){ updateCount(); if (F.shown) render(); } });
   window.addEventListener('nn:sync', function(){ setTimeout(function(){ migrate(); updateCount(); if (F.shown){ var s = sigNow(); if (s !== F.sig){ F.sig = s; render(); } } }, 300); });
+  /* 논거를 세우거나 고치면(편집 창은 이 자리에서 열린다) '메모 · 논거' 칸의 목록을 바로 다시 (2026-12-01) */
+  window.addEventListener('nn:thesis', function(){ try { if (F.shown && F.tab === 'memo') redrawDetail(); } catch(e) {} });
 
   window.__rxFollow = {
     list: list, has: has, add: add, remove: remove, stageOf: stageOf, setStage: setStage,

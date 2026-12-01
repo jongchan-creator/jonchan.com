@@ -515,10 +515,10 @@
     if (a === 'stkadd'){ then(function(){ if (window.__nnStocks && window.__nnStocks.addTicker) window.__nnStocks.addTicker(tk, d.e.name || ''); }); return; }
     if ((v = t.getAttribute('data-stk'))){ then(function(){ if (window.__nnStocks && window.__nnStocks.openNote) window.__nnStocks.openNote(v); }); return; }
     if (a === 'intel'){ then(function(){ if (window.openIntelDrawer) window.openIntelDrawer(tk); }); return; }
-    if (a === 'newconv'){ then(function(){ if (typeof switchPage === 'function') switchPage('conviction'); setTimeout(function(){ if (window.__nnConvEditor) window.__nnConvEditor(null, { asset:tk }); }, 300); }); return; }
+    if (a === 'newconv'){ then(function(){ if (window.__nnStocks && window.__nnStocks.newThesis) window.__nnStocks.newThesis(tk); else if (window.__nnConvEditor) window.__nnConvEditor(null, { asset:tk }); }); return; }   /* 2026-12-01: 그 종목 페이지에서 */
     if (a === 'newjn'){ then(function(){ if (typeof switchPage === 'function') switchPage('journal'); setTimeout(function(){ if (window.__nnJnEditor){ window.__nnJnEditor(null, { asset:tk }); setTimeout(function(){ var i = document.getElementById('jnA'); if (i && !i.value) i.value = tk; }, 60); } }, 300); }); return; }
     if (a === 'cap'){ then(function(){ if (window.__nnCapture) window.__nnCapture.open(); setTimeout(function(){ var ta = document.querySelector('#capOv textarea'); if (ta && !ta.value){ ta.value = tk + ' '; try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch(x) {} } }, 80); }); return; }
-    if ((v = t.getAttribute('data-conv'))){ then(function(){ if (typeof switchPage === 'function') switchPage('conviction'); setTimeout(function(){ if (window.__nnConvOpen) window.__nnConvOpen(v); }, 260); }); return; }
+    if ((v = t.getAttribute('data-conv'))){ then(function(){ if (window.__nnConvOpen) window.__nnConvOpen(v); }); return; }   /* 2026-12-01: 그 종목 페이지의 논거 카드 */
     if ((v = t.getAttribute('data-jn'))){ then(function(){ if (typeof switchPage === 'function') switchPage('journal'); setTimeout(function(){ if (window.__nnJnOpen) window.__nnJnOpen(v); }, 260); }); return; }
     if ((v = t.getAttribute('data-day')) !== null && t.hasAttribute('data-day')){ var nid = t.getAttribute('data-note'); then(function(){ if (typeof switchPage === 'function') switchPage('daily'); setTimeout(function(){ try { if (v && window.__nnDaily) window.__nnDaily.open(v); else KN().select('daily', nid); } catch(x) {} }, 220); }); return; }
     if ((v = t.getAttribute('data-type'))){ var id = t.getAttribute('data-note'); then(function(){ if (typeof switchPage === 'function') switchPage(v); setTimeout(function(){ try { if (v === 'thesis' && window.ThesisApp) window.ThesisApp.open(id); else KN().select(v, id); } catch(x) {} }, 280); }); return; }
@@ -701,7 +701,7 @@
   }
   function repaintThesisRel(ref){
     try {
-      var old = document.querySelector('#page-conviction .rl-panel[data-ref="' + ref + '"]');
+      var old = document.querySelector('#stkThesis .rl-panel[data-ref="' + ref + '"], #page-conviction .rl-panel[data-ref="' + ref + '"]');   /* 2026-12-01: 종목 페이지 논거 카드 */
       if (old && window.__nnRelPanel) old.parentNode.replaceChild(window.__nnRelPanel(ref), old);
     } catch(e) {}
   }

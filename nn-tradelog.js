@@ -24,8 +24,14 @@
 
    분기 복기는 옮기지 않았다
      화면이 크고 기록 전체를 훑는 성격이라 종목 하나 옆에 붙을 물건이 아니다.
-     CONVICTION 목록 맨 위에 버튼만 두고, 누르면 원래 있던 화면으로 보낸다.
      JOURNAL 페이지는 지우지 않고 네비 버튼만 뺐다 — 링크·커맨드 팔레트는 그대로 산다.
+
+   2026-12-01 v2 — CONVICTION 탭이 없어졌다. 논거 한 장은 종목 페이지(KNOWLEDGE › 종목)의 '투자 논거' 카드이고,
+     매매 기록 블록은 그 카드의 [기록 더 보기] 안에 들어간다(nn-stocks.js 가 __nnTradeLog.block(티커) 를 부른다).
+     그래서 예전 CONVICTION 화면을 감싸던 부분(__nnConvOpen · __nnConvList 감싸기 · #cv-body 지켜보기 ·
+     '분기 복기' 버튼 끼우기)을 걷었다. ⚠ 남겨 두면 __nnConvRender 를 '화면 옮기기'로 덮어써 예시 논거를 만들 때
+     홈에서 FLOW 로 끌려간다. [분기 복기] 버튼은 FLOW 의 투자 논거 목록으로 옮겼다(nn-flow.js v5).
+     남은 것: 블록 그리기(block) · 블록 안 단추(＋ 기록 추가 · 줄 누르기) 처리.
 
    로딩 순서: … → nn-wealth.js → nn-daily.js → nn-tradelog.js → nn-notes.js
    ══════════════════════════════════════════════════════════════════════ */
@@ -81,41 +87,6 @@
     return h + '</div></div>';
   }
 
-  /* ── 논거 상세가 그려진 뒤 블록을 끼워 넣는다 ── */
-  function inject(id){
-    var rel = document.getElementById('cvRel');
-    if(!rel || !rel.parentNode) return;
-    var old = document.querySelector('.tl-blk');
-    if(old && old.parentNode) old.parentNode.removeChild(old);
-
-    var c = C(), rec = c && c.byId ? c.byId(id) : null;
-    var asset = rec && rec.asset;
-    if(!asset) return;
-
-    var box = document.createElement('div');
-    box.innerHTML = logBlock(asset);
-    var node = box.firstChild;
-    if(node) rel.parentNode.insertBefore(node, rel);
-  }
-
-  /* ── 목록 맨 위 '분기 복기' 버튼 ── */
-  function injectList(){
-    var top = document.querySelector('#cv-body .cv-top');
-    if(!top || top.querySelector('.tl-rev')) return;
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'tl-rev';
-    b.textContent = '분기 복기';
-    b.title = '기록 전체를 분기 단위로 돌아봅니다';
-    b.onclick = function(){
-      if(typeof window.switchPage === 'function') window.switchPage('journal');
-      setTimeout(function(){
-        try{ if(window.__nnJnSetView) window.__nnJnSetView('review'); }catch(e){}
-      }, 120);
-    };
-    top.appendChild(b);
-  }
-
   /* ── 클릭 처리 — 본문이 다시 그려져도 살아 있게 문서 단위로 듣는다 ── */
   function bind(){
     if(document.__nnTlBound) return;
@@ -136,74 +107,15 @@
       } else {
         if(window.__nnJnEditor) window.__nnJnEditor(null, {asset: hit});
       }
-      /* 모달을 닫고 나면 목록을 새로 그린다 */
-      setTimeout(refresh, 400);
+      /* 창을 닫으면 종목 카드(nn-stocks)가 스스로 다시 그린다 — 여기서는 할 일이 없다 */
     }, true);
   }
 
-  var lastId = null;
-  function refresh(){ if(lastId) inject(lastId); }
+  /* 예전 이름 — 종목 카드를 다시 그린다 */
+  function refresh(){ try{ if(window.__nnStocks && window.__nnStocks.renderThesis) window.__nnStocks.renderThesis(); }catch(e){} }
 
-  /* ⚠ 뒤로가기 버튼은 감쌀 수 없다
-     nn-conviction.js 의 '← 목록' 버튼은 모듈 안쪽 renderList 를 직접 부른다
-     (cvBack.onclick = renderList). window 에 나온 함수가 아니라 감싸도 안 걸린다.
-     그래서 #cv-body 를 지켜보다가, 화면이 새로 그려질 때마다 끼워 넣는다.
-     넣은 게 이미 있으면 아무것도 안 하므로 서로를 계속 부르지 않는다. */
-  function watch(){
-    var el = document.getElementById('cv-body');
-    if(!el || el.__nnTlWatch || typeof MutationObserver !== 'function') return;
-    el.__nnTlWatch = true;
-    new MutationObserver(function(){
-      if(el.querySelector('.cv-top') && !el.querySelector('.tl-rev')) injectList();
-      if(el.querySelector('#cvRel') && !el.querySelector('.tl-blk') && lastId) inject(lastId);
-    }).observe(el, {childList: true, subtree: true});
-  }
-
-  function hook(){
-    if(window.__nnConvOpen && !window.__nnConvOpen.__nnTlWrapped){
-      var o = window.__nnConvOpen;
-      var wo = function(id){
-        var r = o.apply(this, arguments);
-        lastId = id;
-        setTimeout(function(){ inject(id); }, 0);
-        return r;
-      };
-      wo.__nnTlWrapped = true;
-      window.__nnConvOpen = wo;
-    }
-    if(window.__nnConvList && !window.__nnConvList.__nnTlWrapped){
-      var l = window.__nnConvList;
-      var wl = function(){
-        var r = l.apply(this, arguments);
-        lastId = null;
-        setTimeout(injectList, 0);
-        return r;
-      };
-      wl.__nnTlWrapped = true;
-      window.__nnConvList = wl;
-      /* __nnConvRender 는 위 두 함수를 **가둬 놓고** 있어서 감싼 게 안 먹는다.
-         그래서 다시 그리는 입구도 새로 만들어 준다. */
-      window.__nnConvRender = function(){
-        if(lastId) window.__nnConvOpen(lastId); else window.__nnConvList();
-      };
-    }
-    return !!(window.__nnConvOpen && window.__nnConvOpen.__nnTlWrapped);
-  }
-
-  function boot(){
-    bind();
-    watch();
-    var t = 0;
-    (function wait(){
-      watch();
-      if(hook()) return;
-      if(++t > 60) return;
-      setTimeout(wait, 200);
-    })();
-  }
-
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
 
   window.__nnTradeLog = { refresh: refresh, block: logBlock };
 })();

@@ -2101,12 +2101,12 @@
   var PAGES=[
     ['home','HOME'],['notes','NOTES'],['thesis','THESIS'],
     ['macro','MACRO'],['research','RESEARCH'],
-    ['assets','ASSETS'],['conviction','CONVICTION'],['flow','FLOW'],['about','ABOUT']
+    ['assets','ASSETS'],['flow','FLOW'],['about','ABOUT']   /* 2026-12-01: CONVICTION 탭은 없어졌다(논거 → 종목 페이지 · 목록 → FLOW) */
   ];
 
   var KEYS=[
     { g:'\uc774\ub3d9', rows:[
-      ['1 ~ 9', '상단 메뉴 순서대로 — HOME · NOTES · THESIS · MACRO · RESEARCH · ASSETS · CONVICTION · FLOW · ABOUT'],
+      ['1 ~ 8', '상단 메뉴 순서대로 — HOME · NOTES · THESIS · MACRO · RESEARCH · ASSETS · FLOW · ABOUT'],
       ['H', 'HOME\uc73c\ub85c'],
       ['D', '투자 일기로'],
       ['L', '용어 사전으로 — 단어 찾기 칸에 바로 커서'],

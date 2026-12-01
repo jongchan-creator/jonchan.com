@@ -22,6 +22,9 @@
      옛 이름 switchPage('portfolio') 도 이 칸으로 보낸다(맥락 · FLOW · 예전 링크).
      칸을 보여 줄 때마다 'nn:notes-tab' 알림을 쏜다 — 트레이딩뷰 위젯은 보이는 상태에서 그려야 해서다.
 
+   2026-12-01 — CONVICTION 탭을 없앴다(논거는 종목 페이지 카드 · 여러 종목 목록은 FLOW).
+     옛 이름 switchPage('conviction') · 주소 #/conviction · 단축키 · 팔레트는 FLOW 의 '투자 논거' 목록으로 보낸다.
+
    로딩 순서: … → nn-diary.js → nn-backup.js → nn-notes.js  (맨 마지막)
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -89,6 +92,7 @@
     var wrapped = function(name){
       var want = null;
       if(name === 'portfolio') name = 'stock';          /* 옛 '보유 종목' 탭 → KNOWLEDGE › 종목 (2026-11-30) */
+      if(name === 'conviction'){ name = 'flow'; window.__nnFlowFocus = 'board'; }   /* 옛 CONVICTION 탭 → FLOW 의 논거 목록 (2026-12-01) */
       if(TYPES.indexOf(name) >= 0){ want = name; name = 'notes'; }
       var r = orig.call(this, name);
       if(name === 'notes'){

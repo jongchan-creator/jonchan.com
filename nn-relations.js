@@ -160,9 +160,8 @@
         ref:ref, kind:'thesis', id:r.id, exists: !!cv,
         title: cv ? (cv.title || '제목 없는 논거') : '삭제된 논거',
         label:'CONVICTION', color:'#1f6fff',
-        open: function(){
-          if(typeof switchPage === 'function') switchPage('conviction');
-          setTimeout(function(){ try{ if(window.__nnConvOpen) window.__nnConvOpen(r.id); }catch(e){} }, 260);
+        open: function(){   /* 2026-12-01: 그 종목 페이지의 논거 카드로 */
+          try{ if(window.__nnConvOpen) window.__nnConvOpen(r.id); else if(typeof switchPage === 'function') switchPage('conviction'); }catch(e){}
         }
       };
     }

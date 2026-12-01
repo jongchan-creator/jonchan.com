@@ -224,7 +224,7 @@
 
     /* 검토가 밀린 탭에 건수 표시 */
     var d = dueInfo();
-    if(btn.id === 'nav-conviction' && d.conv) addCount(row, d.conv);
+    if((btn.id === 'nav-conviction' || btn.id === 'nav-flow') && d.conv) addCount(row, d.conv);   /* 2026-12-01: 논거 목록은 FLOW 에 */
     if(btn.id === 'nav-journal'    && d.journal) addCount(row, d.journal);
 
     row.onclick = function(){

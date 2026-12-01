@@ -9,6 +9,19 @@
    생각했다"를 볼 수 있어야 복기가 된다.
 
    로딩 순서: nn-core → nn-assets → nn-relations → nn-conviction → nn-modules
+
+   2026-12-01 v7 — CONVICTION 탭을 없애고 논거를 '종목 페이지'로 (회장님: "컨빅션이 '투자 일기'와 '종목 공부'를
+     합친 느낌이라 애매하다" → 의견 A 로 결정)
+     · 논거 한 장은 KNOWLEDGE › 종목에서 그 종목 맨 위 '투자 논거' 카드로 본다(nn-stocks.js v2 가 그린다).
+       여러 종목을 한눈에 보는 목록 · 점검할 때 된 논거 · 논거 없이 들고 있는 종목은 FLOW(nn-flow.js v5).
+     · 데이터(nn_conviction_v1)와 이 파일의 데이터 함수 · 편집 창 · 상태 창은 그대로.
+     · 바뀐 것: 예전 CONVICTION 화면(#cv-body 목록 · 상세)을 그리던 부분을 걷었다.
+         window.__nnConvOpen(id)  → 그 논거의 종목 페이지로 간다(__nnThesisGo · nn-stocks)
+         window.__nnConvList()    → FLOW 의 논거 목록으로 간다(__nnThesisBoard · nn-flow)
+         window.__nnConvRender()  → 다시 그리라는 알림만(아래)
+         window.__nnConvDelete(id) 새로 — 확인 창 · 삭제 · 되돌리기(예전 상세 화면의 [삭제] 그대로)
+     · 저장할 때마다 알림 'nn:thesis' {id, kind} — 논거를 보여 주는 곳(종목 카드 · FLOW · 리서치 팔로업)이 듣고 다시 그린다.
+       편집 창 · 상태 창은 저장 뒤 화면을 옮기지 않는다(어디서 열었든 그 자리에서 바로 바뀐 것이 보인다).
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
@@ -36,8 +49,19 @@
     try{ var a = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(a) ? a : []; }
     catch(e){ return []; }
   }
-  function save(a){
-    try{ localStorage.setItem(KEY, JSON.stringify(a)); return true; }
+  /* 저장할 때마다 알린다 — 같은 틱 안의 여러 번 저장은 한 번으로 */
+  var pend = null;
+  function changed(id, kind){
+    var first = !pend;
+    pend = { id: id || (pend && pend.id) || null, kind: kind || (pend && pend.kind) || 'save' };
+    if(!first) return;
+    setTimeout(function(){
+      var d = pend; pend = null;
+      try{ window.dispatchEvent(new CustomEvent('nn:thesis', { detail: d })); }catch(e){}
+    }, 0);
+  }
+  function save(a, id, kind){
+    try{ localStorage.setItem(KEY, JSON.stringify(a)); changed(id, kind); return true; }
     catch(e){ return false; }
   }
   function uid(){ return 'cv_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
@@ -70,7 +94,7 @@
       updatedAt: nowISO()
     };
     a.push(rec);
-    return save(a) ? rec : null;
+    return save(a, rec.id, 'create') ? rec : null;
   }
 
   function update(id, patch){
@@ -82,7 +106,7 @@
       a[i][key] = patch[key];
     });
     a[i].updatedAt = nowISO();
-    return save(a) ? a[i] : null;
+    return save(a, id, 'update') ? a[i] : null;
   }
 
   /* ── 상태 바꾸기 (이력이 핵심) ── */
@@ -95,7 +119,7 @@
     a[i].updatedAt = nowISO();
     if(!Array.isArray(a[i].history)) a[i].history = [];
     a[i].history.push({ status: next, date: today(), note: String(note || '').slice(0,200) });
-    return save(a) ? a[i] : null;
+    return save(a, id, 'status') ? a[i] : null;
   }
 
   function remove(id){
@@ -103,7 +127,7 @@
     for(var k=0;k<a.length;k++) if(a[k].id === id){ i = k; break; }
     if(i < 0) return null;
     var gone = a.splice(i,1)[0];
-    save(a);
+    save(a, id, 'delete');
     /* 맥락에서도 정리 */
     try{ if(window.__nnRel) window.__nnRel.removeAllOf('thesis:' + id); }catch(e){}
     return gone;
@@ -119,7 +143,7 @@
     for(var i=0;i<a.length;i++) if(a[i].id === rec.id) return a[i];   /* 이미 있음 */
     if(typeof at === 'number' && at >= 0 && at <= a.length) a.splice(at, 0, rec);
     else a.push(rec);
-    return save(a) ? rec : null;
+    return save(a, rec.id, 'restore') ? rec : null;
   }
 
   /* 삭제 전 위치 — 되돌릴 때 같은 자리로 넣기 위해 */
@@ -153,16 +177,29 @@
     return load().filter(function(x){ return (x.asset || '').toUpperCase() === tk; });
   }
 
+  /* 종목 하나의 논거 — 지금 살아 있는 것(정리 · 깨짐이 아닌 것) 먼저, 그 안에서는 최근에 고친 순 */
+  var DONE = { closed:1, broken:1 };
+  function forAssetSorted(tk){
+    return forAsset(tk).sort(function(a, b){
+      var da = DONE[a.status] ? 1 : 0, db = DONE[b.status] ? 1 : 0;
+      if(da !== db) return da - db;
+      return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+    });
+  }
+
   window.__nnConv = {
     STATUS: STATUS, statusOf: statusOf,
     all: load, byId: byId, create: create, update: update,
     setStatus: setStatus, remove: remove, restore: restore, indexOf: indexOf,
-    dueList: dueList, stats: stats, forAsset: forAsset
+    dueList: dueList, stats: stats, forAsset: forAsset, forAssetSorted: forAssetSorted,
+    changed: changed
   };
 })();
 
 /* ══════════════════════════════════════════════════════════════════════
-   화면 — 목록 · 상세 · 상태 바꾸기
+   화면으로 가는 길 · 삭제 (2026-12-01 v7)
+   예전 CONVICTION 화면(#cv-body 목록 · 상세)은 없앴다. 논거 한 장은 종목 페이지의 '투자 논거' 카드(nn-stocks.js),
+   여러 종목 목록은 FLOW(nn-flow.js). 다른 파일들이 부르던 이름은 그대로 살려 두고 새 자리로 보낸다.
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
@@ -171,171 +208,40 @@
 
   function esc(x){ return String(x==null?'':x)
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-  function stars(n){ return '★'.repeat(n) + '☆'.repeat(5-n); }
-  var openId = null;
 
-  function host(){ return document.getElementById('cv-body'); }
+  /* 논거 하나 → 그 종목 페이지의 카드 (종목이 없는 논거는 FLOW 목록에서 강조) */
+  window.__nnConvOpen = function(id){
+    if(window.__nnThesisGo) return window.__nnThesisGo(id);
+    if(window.__nnThesisBoard) return window.__nnThesisBoard(id);
+  };
+  /* 논거 목록 → FLOW */
+  window.__nnConvList = function(){ if(window.__nnThesisBoard) return window.__nnThesisBoard(); };
+  /* 다시 그려 달라는 부탁 — 화면을 옮기지 않고 알림만 */
+  window.__nnConvRender = function(){ C.changed(null, 'render'); };
 
-  /* ── 목록 ── */
-  function renderList(){
-    var el = host(); if(!el) return;
-    openId = null;
-    var all = C.all().slice().sort(function(a,b){ return (b.updatedAt||'').localeCompare(a.updatedAt||''); });
-    var due = C.dueList();
-
-    var h = '<div class="cv-top">'
-      + '<div class="cv-sum">' + C.STATUS.map(function(s){
-          var n = all.filter(function(x){ return x.status === s.k; }).length;
-          if(!n) return '';
-          return '<span class="cv-chip" style="border-color:' + s.c + '55;color:' + s.c + '">'
-               + esc(s.lb) + '<b>' + n + '</b></span>';
-        }).join('') + '</div>'
-      + '<button type="button" class="cv-new" id="cvNew">＋ 논거 세우기</button>'
-      + '</div>';
-
-    if(due.length){
-      h += '<div class="cv-due"><b>검토할 때가 된 논거 ' + due.length + '건</b>'
-         + '<span>' + due.map(function(x){ return esc(x.title || '제목 없음'); }).join(' · ') + '</span></div>';
-    }
-
-    if(!all.length){
-      h += '<div class="cv-empty">'
-        + '<div class="cv-e-t">아직 세운 논거가 없습니다</div>'
-        + '<div class="cv-e-d">종목 하나를 두고 <b>“나는 왜 이걸 사는가”</b>를 적어 두는 곳입니다.<br>'
-        + '왜 믿는지, 무엇이 위험한지, <b>무엇이 사실이면 이 판단이 깨지는지</b>까지 적어 두면<br>'
-        + '나중에 판단이 흔들릴 때 무엇을 다시 봐야 하는지 알 수 있습니다.</div>'
-        + '<button type="button" class="cv-new" id="cvNew2">＋ 첫 논거 세우기</button></div>';
-    } else {
-      h += '<div class="cv-list">' + all.map(function(x){
-        var s = C.statusOf(x.status);
-        var overdue = x.nextReview && x.nextReview <= new Date().toISOString().slice(0,10)
-                      && ['closed','broken'].indexOf(x.status) < 0;
-        return '<button type="button" class="cv-card" data-id="' + x.id + '">'
-          + '<span class="cv-c-bar" style="background:' + s.c + '"></span>'
-          + '<span class="cv-c-main">'
-          +   '<span class="cv-c-head">'
-          +     '<span class="cv-c-st" style="color:' + s.c + ';border-color:' + s.c + '55">' + esc(s.lb) + '</span>'
-          +     (x.asset ? '<span class="cv-c-tk">' + esc(x.asset) + '</span>' : '')
-          +     '<span class="cv-c-cv">' + stars(x.conviction || 3) + '</span>'
-          +   '</span>'
-          +   '<span class="cv-c-t">' + esc(x.title || '제목 없는 논거') + '</span>'
-          +   (x.summary ? '<span class="cv-c-s">' + esc(x.summary) + '</span>' : '')
-          +   '<span class="cv-c-meta">'
-          +     '<span>' + (x.history ? x.history.length : 1) + '단계 기록</span>'
-          +     (x.nextReview ? '<span class="' + (overdue ? 'cv-od' : '') + '">검토 ' + esc(x.nextReview) + '</span>' : '')
-          +   '</span>'
-          + '</span></button>';
-      }).join('') + '</div>';
-    }
-    el.innerHTML = h;
-
-    ['cvNew','cvNew2'].forEach(function(id){
-      var b = el.querySelector('#' + id);
-      if(b) b.onclick = function(){ if(window.__nnConvEditor) window.__nnConvEditor(null); };
-    });
-    el.querySelectorAll('.cv-card').forEach(function(b){
-      b.onclick = function(){ openDetail(b.getAttribute('data-id')); };
-    });
-  }
-
-  /* ── 상세 ── */
-  function openDetail(id){
+  /* 삭제 — 확인 · 지우기 · 되돌리기(목록에서의 자리 · 걸려 있던 맥락까지) */
+  window.__nnConvDelete = function(id){
     var x = C.byId(id); if(!x) return;
-    openId = id;
-    var el = host(); if(!el) return;
-    var s = C.statusOf(x.status);
-
-    function listBlock(title, arr, cls){
-      if(!arr || !arr.length) return '';
-      return '<div class="cv-blk"><div class="cv-blk-t">' + title + '</div><ul class="' + (cls||'') + '">'
-           + arr.map(function(v){ return '<li>' + esc(v) + '</li>'; }).join('') + '</ul></div>';
-    }
-
-    var h = '<button type="button" class="cv-back" id="cvBack">← 목록으로</button>'
-      + '<div class="cv-d-head">'
-      +   '<div class="cv-d-line">'
-      +     '<span class="cv-c-st" style="color:' + s.c + ';border-color:' + s.c + '55">' + esc(s.lb) + '</span>'
-      +     (x.asset ? '<span class="cv-c-tk">' + esc(x.asset) + '</span>' : '')
-      +     '<span class="cv-c-cv">' + stars(x.conviction || 3) + '</span>'
-      +   '</div>'
-      +   '<h2 class="cv-d-t">' + esc(x.title || '제목 없는 논거') + '</h2>'
-      +   (x.summary ? '<p class="cv-d-s">' + esc(x.summary) + '</p>' : '')
-      + '</div>'
-      + '<div class="cv-d-acts">'
-      +   '<button type="button" class="cv-act" id="cvStatus">상태 바꾸기</button>'
-      +   '<button type="button" class="cv-act" id="cvEdit">내용 고치기</button>'
-      +   '<button type="button" class="cv-act cv-del" id="cvDel">삭제</button>'
-      + '</div>'
-      + listBlock('왜 믿는가', x.believe)
-      + listBlock('무엇이 위험한가', x.risks)
-      + listBlock('무엇이 사실이면 이 논거가 깨지는가', x.breaks, 'cv-br');
-
-    if(x.nextReview){
-      h += '<div class="cv-blk"><div class="cv-blk-t">다음 검토</div><div class="cv-rev">' + esc(x.nextReview) + '</div></div>';
-    }
-
-    /* 이력 — 이 기능의 핵심 */
-    h += '<div class="cv-blk"><div class="cv-blk-t">생각이 변해 온 기록</div><div class="cv-hist">'
-      + (x.history || []).slice().reverse().map(function(hh){
-          var hs = C.statusOf(hh.status);
-          return '<div class="cv-h-row">'
-            + '<span class="cv-h-dot" style="background:' + hs.c + '"></span>'
-            + '<span class="cv-h-d">' + esc(hh.date) + '</span>'
-            + '<span class="cv-h-st" style="color:' + hs.c + '">' + esc(hs.lb) + '</span>'
-            + '<span class="cv-h-n">' + esc(hh.note || '') + '</span>'
-            + '</div>';
-        }).join('') + '</div></div>';
-
-    /* 이 종목이 나온 일기 — 날짜순 (2026-11-23 · 개선제안 R-3 마무리, 만드는 것은 nn-ticker.js) */
-    h += '<div id="cvDiary"></div>';
-    /* 맥락 패널 */
-    h += '<div id="cvRel"></div>';
-    el.innerHTML = h;
-
-    el.querySelector('#cvBack').onclick = renderList;
-    el.querySelector('#cvEdit').onclick = function(){ if(window.__nnConvEditor) window.__nnConvEditor(id); };
-    el.querySelector('#cvStatus').onclick = function(){ if(window.__nnConvStatus) window.__nnConvStatus(id); };
-    el.querySelector('#cvDel').onclick = function(){
-      var run = function(){
-        /* 지우기 전에 스냅샷 — 논거 본체 · 목록에서의 자리 · 걸려 있던 맥락 */
-        var at = C.indexOf(id);
-        var rels = [];
-        try{ if(window.__nnRel) rels = window.__nnRel.rawOf('thesis:' + id); }catch(e){}
-
-        var gone = C.remove(id);
-        renderList();
-        if(!gone) return;
-
-        if(window.__nnToast) window.__nnToast(
-          '🗑 논거 "' + esc(gone.title || '제목 없는 논거') + '" 삭제됨',
-          {kind:'del', undo:function(){
-            C.restore(gone, at);
-            try{ if(window.__nnRel) window.__nnRel.restore(rels); }catch(e){}
-            openDetail(gone.id);
-            if(window.__nnToast) window.__nnToast('✓ 되돌렸습니다 — 변해 온 기록도 그대로입니다');
-          }});
-      };
-      if(window.__nnConfirm) window.__nnConfirm({
-        title:'"' + (x.title || '제목 없는 논거') + '"를 삭제할까요?',
-        msg:'변해 온 기록도 함께 사라집니다. 삭제 후 잠시 동안은 되돌리기로 복구할 수 있습니다.',
-        ok:'삭제', onOk:run
-      });
-      else run();
+    var run = function(){
+      var at = C.indexOf(id), rels = [];
+      try{ if(window.__nnRel) rels = window.__nnRel.rawOf('thesis:' + id); }catch(e){}
+      var gone = C.remove(id);
+      if(!gone) return;
+      if(window.__nnToast) window.__nnToast(
+        '🗑 논거 "' + esc(gone.title || '제목 없는 논거') + '" 삭제됨',
+        {kind:'del', undo:function(){
+          C.restore(gone, at);
+          try{ if(window.__nnRel) window.__nnRel.restore(rels); }catch(e){}
+          if(window.__nnToast) window.__nnToast('✓ 되돌렸습니다 — 변해 온 기록도 그대로입니다');
+        }});
     };
-
-    try{
-      var dy = el.querySelector('#cvDiary');
-      if(dy && x.asset && window.__nnTicker && window.__nnTicker.diaryBlock) dy.appendChild(window.__nnTicker.diaryBlock(x.asset, id));
-    }catch(e){}
-    try{
-      var rel = el.querySelector('#cvRel');
-      if(rel && window.__nnRelPanel) rel.appendChild(window.__nnRelPanel('thesis:' + id));
-    }catch(e){}
-  }
-
-  window.__nnConvRender = function(){ if(openId) openDetail(openId); else renderList(); };
-  window.__nnConvOpen = openDetail;
-  window.__nnConvList = renderList;
+    if(window.__nnConfirm) window.__nnConfirm({
+      title:'"' + (x.title || '제목 없는 논거') + '"를 삭제할까요?',
+      msg:'변해 온 기록도 함께 사라집니다. 삭제 후 잠시 동안은 되돌리기로 복구할 수 있습니다.',
+      ok:'삭제', onOk:run
+    });
+    else run();
+  };
 })();
 
 /* ══════════════════════════════════════════════════════════════════════
@@ -421,7 +327,9 @@
       var res = x ? C.update(x.id, payload) : C.create(payload);
       if(!res){ if(window.__nnToast) window.__nnToast('저장하지 못했습니다 · 저장 공간을 확인해 주세요', {kind:'del'}); return; }
       close();
-      if(x) window.__nnConvOpen(x.id); else window.__nnConvOpen(res.id);
+      /* 화면을 옮기지 않는다 — 저장 알림(nn:thesis)을 듣는 곳(종목 카드 · FLOW · 리서치)이 바로 다시 그린다.
+         seed.after 가 있으면(종목 한 장 · FLOW 의 '논거 없이 들고 있는 종목' 등) 그 길로 보낸다 */
+      try{ if(!x && typeof seed.after === 'function') seed.after(res); }catch(e){}
       if(window.__nnToast) window.__nnToast(x ? '✓ 저장했습니다' : '✓ 논거를 세웠습니다');
     };
     requestAnimationFrame(function(){ ov.classList.add('show');
@@ -468,7 +376,6 @@
       if(!next) return;
       C.setStatus(id, next, (ov.querySelector('#cvNote').value || '').trim());
       close();
-      window.__nnConvOpen(id);
       if(window.__nnToast) window.__nnToast('✓ ' + C.statusOf(next).lb + '으로 기록했습니다');
     };
     requestAnimationFrame(function(){ ov.classList.add('show'); });

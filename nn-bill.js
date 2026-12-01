@@ -25,7 +25,18 @@
      · 가끔(세 번에 한 번쯤) 길 가운데서 공중제비로 한 바퀴 — 원 반지름 46~80px(화면 짧은 쪽의 7.2%) · 2026-11-30
    그대로: 8~15초마다 한 장 · 실물 지폐 그림 랜덤($100 / ₩50,000) · 그림이 안 오면 SVG 지폐 ·
            설정 › 화면 › '날아다니는 지폐' 스위치(nn_bill_off_v1) · '움직임 줄이기' 설정이면 쉼
-   시험용: window.__nnBill.burst(x, y, v) · .spawn({loop, fromLeft}) · .stat(.lastFlight) · .loopRadius(W, H)
+   · 화면이 아니라 페이지에 붙어 난다 — 2026-12-01 v3 (회장님: "스크롤을 내리면 패널 · 섹션은 내려가는데 지폐만
+     화면에 고정돼 있어 분리돼 보인다 — 섹션처럼 같이 올라가는 게 자연스럽지 않을까")
+       예전: #flyLayer 가 화면에 고정(position:fixed · z 99990) → 내려도 지폐 · 터진 조각 · 숫자가 화면 그 자리에.
+       지금: #flyLayer 는 문서 맨 위에 붙은 문서 높이만 한 판(position:absolute · 높이는 body 를 따라감 · 넘치는 것은 잘라
+             스크롤 길이를 늘리지 않음). 지폐는 '나타난 순간 보이던 자리'의 문서 좌표로 날고, 터지는 캔버스 · 숫자도
+             터진 자리의 문서 좌표에 놓인다 → 스크롤하면 섹션과 함께 올라가고 내려간다(브라우저가 같이 스크롤 — 따로
+             맞추는 계산 없음 · 휴대폰 관성 스크롤에서도 어긋나지 않음).
+             z-index 99990 → 45: 내용(최대 41) 위 · 상단 메뉴 띠(200) · MACRO 캡슐 · 창 · 알림 아래 — 메뉴 밑으로 지나간다
+             (예전엔 메뉴 위를 날아 메뉴 글자를 가리고 누르는 것을 가로챌 수 있었다).
+             스크롤로 화면 밖에 나간 지폐는 2초 뒤 거두고 3~6초 안에 지금 보는 자리에 새 지폐를 띄운다.
+   시험용: window.__nnBill.burst(x, y, v) — x · y 는 지금 화면 좌표(예전과 같음) · .spawn({loop, fromLeft}) · .stat(.lastFlight) · .loopRadius(W, H)
+     stat.last.x/y 는 터진 순간의 화면 좌표, stat.last.dy 는 그때의 스크롤(문서 좌표 = 화면 좌표 + dy)
    ══════════════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
@@ -76,11 +87,27 @@
     '.mkt-pop .mp-in{display:inline-block;transform-origin:50% 60%}',
     /* 뒤에서 반짝이는 것이 많아도 숫자가 또렷하게 — 초록 빛은 그대로, 글자 둘레에만 얇은 어둠 */
     '.mkt-pop{text-shadow:0 0 2px rgba(0,0,0,.85),0 1px 3px rgba(0,0,0,.7),0 0 7px rgba(62,240,140,.85),0 0 18px rgba(62,240,140,.4)}',
-    '.fm-burst{position:fixed;pointer-events:none;z-index:99991;contain:strict}'
+    /* 2026-12-01 v3 — 화면이 아니라 페이지에 붙는 판 (nn-style 의 fixed · inset:0 · z 99990 을 덮어씀) */
+    /* ⚠ nn-style 의 'body > div { height:auto!important; overflow-y:visible!important }' 가 이 판에도 걸린다 — id 선택자 + !important 로 이긴다 */
+    '#flyLayer{position:absolute!important;inset:auto!important;left:0!important;top:0!important;width:100%!important;height:100vh!important;max-height:none!important;overflow:hidden!important;pointer-events:none;z-index:45;contain:layout}',
+    '#flyLayer .mkt-pop{position:absolute}',
+    '.fm-burst{position:absolute;pointer-events:none;contain:strict}'
   ].join('\n');
   (function(){ if (document.getElementById('nnBillCss')) return; var s = document.createElement('style'); s.id = 'nnBillCss'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s); })();
 
   var layer = document.createElement('div'); layer.id = 'flyLayer'; document.body.appendChild(layer);
+  /* 판의 높이 = 본문 높이(판은 본문 흐름 밖이라 body.offsetHeight 에 들어가지 않는다 → 스크롤 길이가 늘지 않는다) */
+  var layerH = 0;
+  function syncH(){
+    var b = document.body; if(!b) return;
+    var h = Math.max(b.offsetHeight || 0, document.documentElement.clientHeight || 0, innerHeight || 0);
+    if(h !== layerH){ layerH = h; layer.style.setProperty('height', h + 'px', 'important'); }
+  }
+  syncH();
+  if(window.ResizeObserver){ try{ new ResizeObserver(syncH).observe(document.body); }catch(e){ setInterval(syncH, 2000); } }
+  else setInterval(syncH, 2000);
+  window.addEventListener('resize', syncH);
+  function scrollXY(){ return { x: window.pageXOffset || document.documentElement.scrollLeft || 0, y: window.pageYOffset || document.documentElement.scrollTop || 0 }; }
 
   /* ── 날개 (SVG · 예전 그대로) ── */
   var WING_D = 'M20 10 C15.5 2.8 7 .5 2 4.2 C2.6 6.1 4.1 7.3 5.9 7.9 L5.1 9.7 C7.1 10 9 9.6 10.4 8.9 L9.8 11.3 C12 11.4 13.8 10.8 15.2 9.9 L15 12.1 C17 11.9 18.7 11.1 20 10 Z';
@@ -175,6 +202,8 @@
     /* 설정 › 화면 › '날아다니는 지폐' 를 끄면 쉰다 (개선제안 V-5) */
     if(paused || current || isOff()){ schedule(); return; }
     var W=innerWidth, H=innerHeight, m=70;
+    syncH();
+    var SC=scrollXY(), sx=SC.x, sy=SC.y;   /* 길은 화면 좌표로 짜고, 나타난 순간의 스크롤만큼 옮겨 문서에 붙인다 */
     var el=document.createElement('div'); el.className='fly-money';
     el.style.setProperty('--fmd', (-Math.random()*3.1).toFixed(2)+'s');   /* 날갯짓 박자는 장마다 다르게 */
     el.innerHTML='<div class="fm-body">'+WING_L+'<img class="fm-img" src="'+BILLS[Math.floor(Math.random()*BILLS.length)]+'" alt="" draggable="false">'+WING_R+'</div>';
@@ -218,13 +247,21 @@
         if (loop && q === loop.i){ rotP = rot; lastA = 0; }
         rot += spin;
       }
-      frames.push({transform:'translate('+pts[q][0].toFixed(1)+'px,'+pts[q][1].toFixed(1)+'px) translate(-31px,-10px) rotate('+rot.toFixed(1)+'deg)', offset: total ? cum[q] / total : q / (pts.length - 1)});
+      frames.push({transform:'translate('+(pts[q][0]+sx).toFixed(1)+'px,'+(pts[q][1]+sy).toFixed(1)+'px) translate(-31px,-10px) rotate('+rot.toFixed(1)+'deg)', offset: total ? cum[q] / total : q / (pts.length - 1)});
     }
     frames[frames.length - 1].offset = 1;
     var dur = rand(16000,22000) * (baseLen ? Math.max(1, total / baseLen) : 1);
     var anim=el.animate(frames,{duration:dur,easing:'linear'});
-    STAT.lastFlight = { loop: !!loop, r: loop ? Math.round(loop.r) : 0, dur: Math.round(dur), keys: frames.length };
+    STAT.lastFlight = { loop: !!loop, r: loop ? Math.round(loop.r) : 0, dur: Math.round(dur), keys: frames.length, dy: Math.round(sy) };
     anim.onfinish=function(){ finish(); };
+    /* 스크롤로 화면 밖(위 · 아래)에 나간 지폐는 2초 뒤 거두고, 지금 보는 자리에 곧 새로 띄운다 */
+    var outN=0, watch=setInterval(function(){
+      if(el.__d){ clearInterval(watch); return; }
+      if(!el.isConnected){ finish(rand(3000,6000)); return; }   /* 밖에서 지워졌으면(화면 정리 등) 멈추지 않고 다음 지폐로 */
+      var r=el.getBoundingClientRect();
+      if(r.bottom < -30 || r.top > innerHeight + 30) outN++; else outN=0;
+      if(outN >= 2){ clearInterval(watch); try{ anim.cancel(); }catch(e){} finish(rand(3000,6000)); STAT.retired=(STAT.retired||0)+1; }
+    }, 1000);
     el.addEventListener('pointerdown',function(ev){
       if(el.__d || (ev.button && ev.button>0)) return;
       ev.stopPropagation(); ev.preventDefault();
@@ -233,10 +270,10 @@
       finish();
       burst(snap);
     });
-    function finish(){ if(el.__d) return; el.__d=1; el.remove(); current=null; schedule(); }
+    function finish(next){ if(el.__d) return; el.__d=1; clearInterval(watch); if(el.parentNode) el.remove(); if(current===el) current=null; schedule(next); }
   }
 
-  function schedule(){ clearTimeout(timer); timer=setTimeout(spawn, rand(8000,15000)); }
+  function schedule(ms){ clearTimeout(timer); timer=setTimeout(spawn, (typeof ms==='number' && ms>0) ? ms : rand(8000,15000)); }
 
   function angleOf(node){
     try{ var m=getComputedStyle(node).transform, mm=/matrix\(([^)]+)\)/.exec(m||''); if(mm){ var a=mm[1].split(','); return Math.atan2(parseFloat(a[1]),parseFloat(a[0])); } }catch(e){}
@@ -425,14 +462,16 @@
     var v=(typeof vForce==='number' && isFinite(vForce)) ? vForce : 0.01+32.13*Math.pow(Math.random(),2.7);   /* 낮은 수치일수록 자주: +0.01% ~ +32.14% */
     v=Math.max(0.01,Math.min(32.14,v));
     var big=v/32.14;
-    STAT.bursts++; STAT.last={ v:+v.toFixed(2), x:Math.round(s.x), y:Math.round(s.y) };
-    popNumber(s.x,s.y,v,big);
+    var SC=scrollXY();                                   /* s 는 화면 좌표 — 판(문서)에 놓을 때만 스크롤만큼 옮긴다 */
+    syncH();
+    STAT.bursts++; STAT.last={ v:+v.toFixed(2), x:Math.round(s.x), y:Math.round(s.y), dy:Math.round(SC.y) };
+    popNumber(s.x+SC.x,s.y+SC.y,v,big);
 
     var dpr=Math.min(LOW?1.5:2, window.devicePixelRatio||1);
     var CW=Math.round(460+300*big), CH=Math.round(600+300*big), ox=CW/2, oy=Math.round(CH*.42);
     var cv=document.createElement('canvas'); cv.className='fm-burst'; cv.setAttribute('aria-hidden','true');
     cv.width=Math.round(CW*dpr); cv.height=Math.round(CH*dpr);
-    cv.style.left=(s.x-ox).toFixed(1)+'px'; cv.style.top=(s.y-oy).toFixed(1)+'px'; cv.style.width=CW+'px'; cv.style.height=CH+'px';
+    cv.style.left=(s.x+SC.x-ox).toFixed(1)+'px'; cv.style.top=(s.y+SC.y-oy).toFixed(1)+'px'; cv.style.width=CW+'px'; cv.style.height=CH+'px';
     var g=null; try{ g=cv.getContext('2d'); }catch(e){}
     if(!g) return;
     layer.appendChild(cv);

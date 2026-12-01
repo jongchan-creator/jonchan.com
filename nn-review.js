@@ -253,8 +253,8 @@
         return;
       }
       if(kind === 'thesis'){
-        switchPage('conviction');
-        setTimeout(function(){ try{ if(window.__nnConvOpen) window.__nnConvOpen(id); }catch(e){} }, 280);
+        /* 2026-12-01: 논거는 그 종목 페이지(KNOWLEDGE › 종목)의 카드로 */
+        try{ if(window.__nnConvOpen) window.__nnConvOpen(id); else switchPage('conviction'); }catch(e){}
       } else {
         switchPage('journal');
         setTimeout(function(){ try{ if(window.__nnJnOpen) window.__nnJnOpen(id); }catch(e){} }, 280);

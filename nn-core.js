@@ -4293,7 +4293,7 @@ window.addEventListener('storage', function(e){
     {t:'이코노믹스', sub:'ECONOMICS', page:'economics'},
     {t:'종목 분석', sub:'NOTES · STOCKS · 종목 공부 노트 · 차트 · 재무 · 보유 종목', page:'stock'},
     {t:'논지', sub:'THESIS · 생각의 기록', page:'thesis'},
-    {t:'투자 논거', sub:'CONVICTION · 나는 왜 이걸 사는가', page:'conviction'},
+    {t:'투자 논거', sub:'FLOW · 종목마다 논거 · 점검할 때 된 논거 · CONVICTION', page:'conviction'},   /* 2026-12-01: 탭은 없어졌다 — nn-notes 가 FLOW 목록으로 보낸다 */
     {t:'투자 일지', sub:'JOURNAL · 왜 그렇게 했는가', page:'journal'},
     {t:'흐름', sub:'FLOW · 지식에서 자본까지', page:'flow'},
     {t:'어바웃', sub:'ABOUT', page:'about'}
@@ -4519,10 +4519,7 @@ window.addEventListener('storage', function(e){
             sub:subBits.join(' · ')||'투자 논거',
             mt:Date.parse(x.updatedAt||x.createdAt||'')||0, body:body,
             key:(title+' '+(x.asset||'')+' '+body).toLowerCase(),
-            run:function(){
-              if(typeof switchPage==='function') switchPage('conviction');
-              setTimeout(function(){ try{ if(window.__nnConvOpen) window.__nnConvOpen(x.id); }catch(e){} },260);
-            }});
+            run:function(){ try{ if(window.__nnConvOpen) window.__nnConvOpen(x.id); }catch(e){} }});   /* → 그 종목 페이지의 논거 카드 (2026-12-01) */
         });
       }
     }catch(e){}

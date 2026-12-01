@@ -13,6 +13,15 @@
        ASSETS 에 주식이 하나도 없을 때만 대신 쓴다(예전 화면이 갑자기 비지 않게).
      · 종목 공부 노트도 '기록한다'에 센다(내용이 있는 것만) · 자산별 역추적에 '공부 노트 n'.
 
+   2026-12-01 v5 — CONVICTION 탭이 없어졌다(논거 한 장은 KNOWLEDGE › 종목의 그 종목 맨 위 카드).
+     · 여러 종목의 논거를 한눈에 보는 자리는 여기 — '투자 논거' 목록(#flThesis): 상태별 칩(골라 보기) ·
+       점검할 때 된 논거 · 줄마다 상태 · 종목 · 제목 · 확신 · 다음 점검 → 누르면 그 종목 페이지의 카드로.
+       [＋ 논거 세우기] · [분기 복기](JOURNAL 복기 화면 — 예전 CONVICTION 목록 맨 위 버튼을 옮김).
+     · '판단한다' 단계 · 옛 switchPage('conviction') · 주소 #/conviction · 팔레트 '투자 논거' → 이 목록(window.__nnThesisBoard).
+     · '논거 없이 들고 있는 종목' → 그 종목 페이지로 가서 편집 창(__nnStocks.newThesis).
+     · 점수(유효 비율 따위)는 매기지 않는다 — ABOUT '점수 매기지 않습니다'. 상태별 개수만.
+     · 논거가 바뀌면(nn:thesis) FLOW 가 열려 있을 때 다시 그린다.
+
    로딩 순서: … → nn-conviction.js → nn-journal.js → nn-flow.js → nn-modules.js
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -174,12 +183,98 @@
   function host(){ return document.getElementById('fl-body'); }
 
   var openTk = null;
+  var thFlt = '';                      /* 투자 논거 목록 — 고른 상태(빈 값 = 전부) */
+  var DONE = { closed:1, broken:1 };
+  var ORDER = { active:0, intact:1, weakening:2, watching:3, idea:4, broken:5, closed:6 };
+  function today(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function dayDiff(iso){ var a = new Date(today() + 'T00:00:00'), b = new Date(String(iso) + 'T00:00:00'); var n = Math.round((b - a) / 86400000); return isFinite(n) ? n : null; }
+  function dots(n){ var h = ''; for(var i = 1; i <= 5; i++) h += i <= n ? '●' : '○'; return h; }
+
+  /* ── 투자 논거 목록 (2026-12-01 · 예전 CONVICTION 목록이 여기로) ── */
+  function thesisBoard(){
+    var C = window.__nnConv; if(!C) return '';
+    var all = C.all(), due = {}, t = today();
+    try{ C.dueList().forEach(function(x){ due[x.id] = 1; }); }catch(e){}
+    var rows = all.slice().sort(function(a, b){
+      var da = due[a.id] ? 0 : 1, db = due[b.id] ? 0 : 1; if(da !== db) return da - db;
+      var oa = ORDER[a.status] != null ? ORDER[a.status] : 9, ob = ORDER[b.status] != null ? ORDER[b.status] : 9; if(oa !== ob) return oa - ob;
+      return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+    });
+    var h = '<div class="fl-th" id="flThesis">'
+      + '<div class="fl-th-h"><span class="fl-th-t">투자 논거</span><span class="fl-th-en">CONVICTION</span>'
+      +   '<span class="fl-th-d">종목마다 한 장 — 누르면 그 종목 페이지(KNOWLEDGE › 종목)의 논거 카드로 갑니다</span>'
+      +   '<span class="fl-th-btns"><button type="button" data-flth="new">＋ 논거 세우기</button><button type="button" data-flth="review" title="매매 기록 전체를 분기 단위로 돌아봅니다">분기 복기</button></span></div>';
+    if(!all.length){
+      return h + '<div class="fl-th-empty">아직 세운 논거가 없어요. 종목 하나를 두고 <b>“나는 왜 이걸 사는가”</b>를 — 왜 믿는지 · 무엇이 위험한지 · <b>이러면 판다</b>까지 한 장으로 남겨 두는 곳입니다.</div></div>';
+    }
+    var dueN = rows.filter(function(x){ return due[x.id]; }).length;
+    if(dueN) h += '<div class="fl-th-due"><b>점검할 때가 된 논거 ' + dueN + '건</b> — 맨 위에 모았습니다. 그때 세운 근거가 지금도 맞는지 한 번 보세요.</div>';
+    var chips = '<button type="button" class="fl-th-chip' + (thFlt ? '' : ' on') + '" data-flt="">전체 <i>' + all.length + '</i></button>';
+    C.STATUS.forEach(function(st){
+      var n = all.filter(function(x){ return x.status === st.k; }).length;
+      if(n) chips += '<button type="button" class="fl-th-chip' + (thFlt === st.k ? ' on' : '') + '" data-flt="' + st.k + '" style="--c:' + esc(st.c) + '"><span></span>' + esc(st.lb) + ' <i>' + n + '</i></button>';
+    });
+    h += '<div class="fl-th-chips">' + chips + '</div>';
+    var shown = thFlt ? rows.filter(function(x){ return x.status === thFlt; }) : rows;
+    if(thFlt && !shown.length){ thFlt = ''; shown = rows; }
+    h += '<div class="fl-th-list">' + shown.map(function(x){
+      var st = C.statusOf(x.status), cv = Math.max(1, Math.min(5, parseInt(x.conviction, 10) || 3));
+      var rv = '';
+      if(x.nextReview && !DONE[x.status]){
+        var n = dayDiff(x.nextReview);
+        rv = (n != null && n <= 0) ? '<span class="fl-th-rv od">' + (n === 0 ? '오늘 점검' : '점검 지남 ' + (-n) + '일') + '</span>'
+                                    : '<span class="fl-th-rv">점검 ' + esc(x.nextReview.slice(5).replace('-', '.')) + '</span>';
+      }
+      return '<button type="button" class="fl-th-row' + (DONE[x.status] ? ' done' : '') + '" data-cv="' + esc(x.id) + '" style="--c:' + esc(st.c) + '">'
+        + '<span class="fl-th-st">' + esc(st.lb) + '</span>'
+        + '<b class="fl-th-tk">' + (x.asset ? esc(x.asset) : '종목 없음') + '</b>'
+        + '<span class="fl-th-tt">' + esc(x.title || '제목 없는 논거') + '</span>'
+        + '<span class="fl-th-cv" title="확신 ' + cv + '/5">' + dots(cv) + '</span>'
+        + rv + '</button>';
+    }).join('') + '</div>';
+    return h + '</div>';
+  }
+  function bindBoard(el){
+    var box = el.querySelector('#flThesis'); if(!box) return;
+    box.querySelectorAll('[data-flt]').forEach(function(b){ b.onclick = function(){ thFlt = b.getAttribute('data-flt') || ''; render(); }; });
+    box.querySelectorAll('.fl-th-row').forEach(function(b){
+      b.onclick = function(){
+        var id = b.getAttribute('data-cv'), x = window.__nnConv && window.__nnConv.byId(id);
+        if(x && !x.asset){ if(window.__nnConvEditor) window.__nnConvEditor(id); return; }   /* 종목이 없는 논거 — 종목을 넣도록 편집 창 */
+        if(window.__nnThesisGo) window.__nnThesisGo(id);
+      };
+    });
+    var nb = box.querySelector('[data-flth="new"]');
+    if(nb) nb.onclick = function(){
+      if(window.__nnConvEditor) window.__nnConvEditor(null, { after: function(res){ if(res && res.asset && window.__nnThesisGo) setTimeout(function(){ window.__nnThesisGo(res.id); }, 60); } });
+    };
+    var rb = box.querySelector('[data-flth="review"]');
+    if(rb) rb.onclick = function(){
+      if(typeof switchPage === 'function') switchPage('journal');
+      setTimeout(function(){ try{ if(window.__nnJnSetView) window.__nnJnSetView('review'); }catch(e){} }, 120);
+    };
+  }
+  function toBoard(id){
+    var box = document.getElementById('flThesis'); if(!box) return;
+    try{ window.scrollTo({ top: Math.max(0, window.pageYOffset + box.getBoundingClientRect().top - 84), behavior: 'smooth' }); }catch(e){}
+    if(id){
+      var row = box.querySelector('.fl-th-row[data-cv="' + String(id).replace(/"/g, '') + '"]');
+      if(row){ row.classList.remove('hl'); void row.offsetWidth; row.classList.add('hl'); }
+    }
+  }
+  /* 다른 곳에서 '논거 목록'을 연다 — FLOW 로 와서 목록까지 내려간다 */
+  window.__nnThesisBoard = function(id){
+    var pg = document.getElementById('page-flow');
+    if(pg && pg.classList.contains('active')){ render(); setTimeout(function(){ toBoard(id); }, 60); return; }
+    window.__nnFlowFocus = 'board'; window.__nnFlowFocusId = id || null;
+    if(typeof switchPage === 'function') switchPage('flow');
+  };
 
   var STAGES = [
     { k:'books',   lb:'읽는다',   sub:'BOOKS',      unit:'권', c:'#c9a96e', go:'books' },
     { k:'notes',   lb:'기록한다', sub:'NOTES',      unit:'개', c:'#8fb98f', go:'economics' },
     { k:'threads', lb:'잇는다',   sub:'THREAD',     unit:'갈래', c:'#7ee8c8', go:null },
-    { k:'thesis',  lb:'판단한다', sub:'CONVICTION', unit:'건', c:'#4d8bff', go:'conviction' },
+    { k:'thesis',  lb:'판단한다', sub:'CONVICTION', unit:'건', c:'#4d8bff', go:'board' },
     { k:'journal', lb:'실행한다', sub:'JOURNAL',    unit:'건', c:'#3fc4b0', go:'journal' },
     { k:'assets',  lb:'보유한다', sub:'ASSETS',     unit:'종목', c:'#b28ad4', go:'assets' }
   ];
@@ -234,6 +329,9 @@
       }
     }
 
+    /* 투자 논거 목록 (2026-12-01 · 예전 CONVICTION 탭) */
+    h += thesisBoard();
+
     /* 자산별 */
     h += '<div class="fl-sec-t">나는 왜 이걸 갖고 있는가</div>';
     if(!list.length){
@@ -262,6 +360,7 @@
     el.querySelectorAll('.fl-st[data-go]').forEach(function(b){
       b.onclick = function(){
         var p = b.getAttribute('data-go');
+        if(p === 'board'){ toBoard(); return; }          /* '판단한다' — 같은 화면의 투자 논거 목록으로 */
         if(typeof switchPage === 'function') switchPage(p);
         /* '보유한다' → ASSETS 의 주식 칸 */
         if(p === 'assets') setTimeout(function(){
@@ -277,17 +376,21 @@
         render();
       };
     });
-    /* 논거 없는 종목 → 종목코드가 채워진 채로 논거 세우기 창을 연다 */
+    /* 논거 없는 종목 → 그 종목 페이지로 가서 종목코드가 채워진 논거 세우기 창 (2026-12-01) */
     el.querySelectorAll('.fl-gap-i').forEach(function(b){
       b.onclick = function(){
         var tk = b.getAttribute('data-tk');
-        if(typeof switchPage === 'function') switchPage('conviction');
-        setTimeout(function(){
-          try{ if(window.__nnConvEditor) window.__nnConvEditor(null, {asset:tk}); }catch(e){}
-        }, 300);
+        if(window.__nnStocks && window.__nnStocks.newThesis) window.__nnStocks.newThesis(tk);
+        else if(window.__nnConvEditor) window.__nnConvEditor(null, {asset:tk});
       };
     });
+    bindBoard(el);
     if(openTk) drawTrace(openTk);
+    if(window.__nnFlowFocus === 'board'){
+      var fid = window.__nnFlowFocusId || null;
+      window.__nnFlowFocus = null; window.__nnFlowFocusId = null;
+      setTimeout(function(){ toBoard(fid); }, 80);
+    }
   }
 
   function drawTrace(tk){
@@ -349,10 +452,7 @@
       };
     });
     box.querySelectorAll('[data-cv]').forEach(function(b){
-      b.onclick = function(){
-        if(typeof switchPage === 'function') switchPage('conviction');
-        setTimeout(function(){ if(window.__nnConvOpen) window.__nnConvOpen(b.getAttribute('data-cv')); }, 260);
-      };
+      b.onclick = function(){ if(window.__nnConvOpen) window.__nnConvOpen(b.getAttribute('data-cv')); };   /* → 그 종목 페이지의 논거 카드 */
     });
     box.querySelectorAll('[data-jn]').forEach(function(b){
       b.onclick = function(){
@@ -368,4 +468,66 @@
   }
 
   window.__nnFlowRender = render;
+
+  /* 논거가 바뀌면 — FLOW 가 열려 있을 때만 다시 (다른 기기에서 들어온 것은 nn:sync 뒤 바뀌었을 때만) */
+  window.addEventListener('nn:thesis', function(){
+    var pg = document.getElementById('page-flow');
+    if(pg && pg.classList.contains('active')){ try{ render(); }catch(e){} }
+  });
+  var cvRaw = null;
+  try{ cvRaw = localStorage.getItem('nn_conviction_v1'); }catch(e){}
+  window.addEventListener('nn:sync', function(){ setTimeout(function(){
+    try{
+      var r = localStorage.getItem('nn_conviction_v1'); if(r === cvRaw) return; cvRaw = r;
+      var pg = document.getElementById('page-flow');
+      if(pg && pg.classList.contains('active')) render();
+    }catch(e){}
+  }, 300); });
+})();
+
+/* ── 투자 논거 목록 모양 (2026-12-01 · 파일이 직접 주입 — nn-style.css 순서 불변) ── */
+(function(){
+  'use strict';
+  if(document.getElementById('nnFlowThCss')) return;
+  var css = [
+    '.fl-th{margin:0 0 30px;padding:16px 18px 14px;border-radius:12px;background:rgba(77,139,255,.06);border:1px solid rgba(77,139,255,.22);font-family:\'Pretendard\',sans-serif;scroll-margin-top:84px}',
+    '.fl-th-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;margin-bottom:10px}',
+    '.fl-th-t{font-size:13.5px;font-weight:800;color:#f0ede6}',
+    '.fl-th-en{font-family:\'Bebas Neue\',sans-serif;font-size:11px;letter-spacing:.2em;color:rgba(140,180,255,.75)}',
+    '.fl-th-d{font-size:11.5px;color:rgba(255,255,255,.45)}',
+    '.fl-th-btns{margin-left:auto;display:inline-flex;gap:6px}',
+    '.fl-th-btns button{cursor:pointer;font:600 11.5px/1 \'Pretendard\',sans-serif;padding:6px 12px;border-radius:999px;color:#cfe0ff;background:rgba(77,139,255,.14);border:1px solid rgba(77,139,255,.45);transition:.15s}',
+    '.fl-th-btns button:hover{background:rgba(77,139,255,.26);border-color:#4d8bff;color:#fff}',
+    '.fl-th-due{font-size:12px;color:rgba(255,255,255,.62);line-height:1.6;padding:8px 12px;margin-bottom:10px;border-radius:8px;background:rgba(255,91,91,.08);border:1px solid rgba(255,91,91,.3)}',
+    '.fl-th-due b{color:#ffb4a8}',
+    '.fl-th-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}',
+    '.fl-th-chip{cursor:pointer;display:inline-flex;align-items:center;gap:6px;font:600 11px/1 \'Pretendard\',sans-serif;padding:6px 10px;border-radius:999px;color:rgba(255,255,255,.7);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);transition:.15s}',
+    '.fl-th-chip span{width:6px;height:6px;border-radius:50%;background:var(--c,#fff)}',
+    '.fl-th-chip i{font-style:normal;font-family:\'Orbitron\',sans-serif;font-size:10px;color:rgba(255,255,255,.5)}',
+    '.fl-th-chip:hover{border-color:rgba(255,255,255,.3);color:#fff}',
+    '.fl-th-chip.on{color:#fff;border-color:var(--c,#4d8bff);background:rgba(255,255,255,.09)}',
+    '.fl-th-list{display:flex;flex-direction:column;gap:5px}',
+    '.fl-th-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;cursor:pointer;padding:9px 12px;border-radius:9px;font-family:\'Pretendard\',sans-serif;',
+    '  background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);border-left:3px solid var(--c);transition:.15s}',
+    '.fl-th-row:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.18);border-left-color:var(--c);transform:translateX(2px)}',
+    '.fl-th-row.done{opacity:.6}',
+    '.fl-th-row.hl{animation:flThHl 1.6s ease-out}',
+    '@keyframes flThHl{0%{background:rgba(77,139,255,.28)}100%{background:rgba(255,255,255,.035)}}',
+    '.fl-th-st{flex:none;min-width:58px;font-size:11px;font-weight:700;color:var(--c)}',
+    '.fl-th-tk{flex:none;font-family:\'Orbitron\',sans-serif;font-size:11.5px;font-weight:700;color:#f0ede6;letter-spacing:.03em;min-width:52px}',
+    '.fl-th-tt{flex:1;min-width:0;font-size:12.5px;color:rgba(255,255,255,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.fl-th-cv{flex:none;font-size:9px;letter-spacing:1px;color:rgba(255,255,255,.55)}',
+    '.fl-th-rv{flex:none;font-size:11px;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums}',
+    '.fl-th-rv.od{color:#ffb4a8;font-weight:700}',
+    '.fl-th-empty{font-size:12.5px;color:rgba(255,255,255,.55);line-height:1.75}',
+    '.fl-th-empty b{color:#cfe0ff;font-weight:600}',
+    '@media (max-width:620px){',
+    '  .fl-th{padding:14px 13px 12px}',
+    '  .fl-th-btns{margin-left:0;flex:1 1 100%}',
+    '  .fl-th-row{flex-wrap:wrap;gap:4px 10px}',
+    '  .fl-th-tt{flex:1 1 100%;order:5;white-space:normal}',
+    '}',
+    '@media (prefers-reduced-motion:reduce){ .fl-th-row.hl{animation:none} }'
+  ].join('\n');
+  var s = document.createElement('style'); s.id = 'nnFlowThCss'; s.textContent = css; document.head.appendChild(s);
 })();
