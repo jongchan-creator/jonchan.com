@@ -4349,7 +4349,7 @@ window.addEventListener('storage', function(e){
     /* 데일리 데스크 */
     {t:'D-DAY 일정 추가', sub:'데일리 데스크', run:goHome(function(){ var b=document.getElementById('ddAddBtn'); if(b) b.click(); })},
     {t:'오늘의 달력 열기', sub:'히어로 시계', run:goHome(function(){ var d=document.getElementById('clkDate'); if(d) d.click(); })},
-    {t:'퀵 글랜스 편집', sub:'자주 보는 지표 추가·삭제·순서변경', run:goHome(function(){ var b=document.getElementById('ddMacroEdit'); if(b) b.click(); })},
+    {t:'퀵 글랜스 편집', sub:'바로 가기 링크 추가·삭제·순서변경 (8개 지표 보드는 고정)', run:goHome(function(){ var b=document.getElementById('ddMacroEdit'); if(b) b.click(); })},
     {t:'패널 투명도 조절', sub:'모든 패널의 배경 투명도', run:function(){ if(window.__panelOpacityOpen) window.__panelOpacityOpen(); }},
     {t:'배경 계속 보이게', sub:'스크롤해도 배경 유지', run:function(){ try{ localStorage.setItem('nn_bg_mode_v1','fixed'); }catch(e){} document.documentElement.classList.remove('nn-bgmode-hero','nn-bgscroll-dark'); if(window.__bgScrollUpdate) window.__bgScrollUpdate(); }},
     {t:'배경 첫 화면만', sub:'스크롤하면 단색 바탕', run:function(){ try{ localStorage.setItem('nn_bg_mode_v1','hero'); }catch(e){} document.documentElement.classList.add('nn-bgmode-hero'); if(window.__bgScrollUpdate) window.__bgScrollUpdate(); }},
@@ -7921,7 +7921,7 @@ window.__nnGoWatchlist = function(){
   var PANELS=[
     {g:'홈', k:'ddBrief',  lb:"TODAY'S BRIEFING", sel:'.dd-brief',        rgb:'0,0,0',    def:.55},
     {g:'홈', k:'ddCard',   lb:'퀵 글랜스 · D-DAY · 최근 노트', sel:'.dd-card', rgb:'0,0,0', def:.55},
-    {g:'홈', k:'ddmItem',  lb:'퀵 글랜스 링크 버튼', sel:'.ddm-item',      rgb:'255,255,255', def:.035},
+    {g:'홈', k:'ddmItem',  lb:'퀵 글랜스 바로 가기 칩', sel:'.ddm-item',      rgb:'255,255,255', def:.035},
     /* 2026-11-25: 홀딩스 허브의 검은 바탕은 이제 섹션이 아니라 안쪽 '액자'(.hub-frame)에 그린다 — 같은 값을 액자에도 준다 */
     {g:'홈', k:'hubSec',   lb:'레퍼런스 데스크',   sel:'.hub-section,.hub-section>.hub-frame',         rgb:'0,0,0',    def:.55},
     {g:'홈', k:'cmpSec',   lb:'홀딩스 허브 무대',  sel:'.company-section,.company-section>.hub-frame', rgb:'0,0,0',    def:.55},
@@ -8053,15 +8053,23 @@ window.__nnGoWatchlist = function(){
 
   var dragIdx=null;
 
+  /* 2026-12-01: 위에 실시간 보드(nn-glance.js · 8개 지표)가 생겼다.
+     보드와 같은 지표로 가는 링크(기본값의 10년물 · WTI · 비트코인)는 보기 모드에서 숨기고,
+     편집 모드에서는 '보드에 있음'이라고만 알려 준다. 목록(nn_macrowatch_v1) 자체는 건드리지 않는다. */
+  function onBoard(u){ try{ return !!(window.__nnGlance && window.__nnGlance.has(u)); }catch(e){ return false; } }
+
   function render(){
     var host=document.getElementById('ddMacroList'); if(!host) return;
     var list=load();
     var html=list.map(function(x,i){
+      var dup=onBoard(x.url);
+      if(dup && !editing) return '';
+      var sub=dup ? '보드에 있어 숨김' : x.sub;
       var inner='<span class="ddm-ic">'+esc(x.ic||'📊')+'</span>'
-        +'<span class="ddm-txt"><b>'+esc(x.name||'')+'</b>'+(x.sub?'<i>'+esc(x.sub)+'</i>':'')+'</span>'
+        +'<span class="ddm-txt"><b>'+esc(x.name||'')+'</b>'+(sub?'<i>'+esc(sub)+'</i>':'')+'</span>'
         +'<span class="ddm-go">'+(x.ext?'↗':'→')+'</span>';
       if(editing){
-        return '<div class="ddm-item ddm-edit" data-i="'+i+'" draggable="true">'
+        return '<div class="ddm-item ddm-edit'+(dup?' ddm-dup':'')+'" data-i="'+i+'" draggable="true">'
           +'<span class="ddm-grip" title="끌어서 순서 변경">⋮⋮</span>'+inner
           +'<button type="button" class="ddm-del" title="삭제" data-i="'+i+'">✕</button></div>';
       }
@@ -8204,6 +8212,7 @@ window.__nnGoWatchlist = function(){
     };
     render();
   }
+  window.__nnQuickLinks = { render: render };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
 })();
 

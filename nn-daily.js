@@ -543,23 +543,36 @@
     });
   }
 
-  /* ── 실시간으로 받기 ── */
-  function fetchLive(){
-    var out = {}, W = worker(), jobs = [];
-    function put(k, p, c){
+  /* ── 실시간으로 받기 ──
+     opts.spark : 홈 QUICK GLANCE(nn-glance.js)용 — 칸마다 최근 30거래일 종가(s)도 함께 돌려준다.
+                  일기 박제(note.market)는 이 옵션을 쓰지 않는다 → 저장 크기 그대로.
+                  코스피 흐름은 Worker 가 야후 ^KS11 로 주고, 값 자체는 지금처럼 /kr(네이버)을 쓴다. */
+  function fetchLive(opts){
+    opts = opts || {};
+    var out = {}, W = worker(), jobs = [], SP = !!opts.spark, ks = null;
+    function put(k, p, c, s){
       p = num(p); c = num(c);
       if(p == null || p <= 0) return;
       if(k === 'tnx' && p > 20) p = p / 10;        /* 일부 소스는 42.5 처럼 10배로 준다 */
       out[k] = {p: p, c: c};
+      if(SP) spark(k, s);
+    }
+    function spark(k, s){
+      if(!out[k] || !Array.isArray(s)) return;
+      var a = s.map(num).filter(function(v){ return v != null && v > 0; });
+      if(k === 'tnx') a = a.map(function(v){ return v > 20 ? v / 10 : v; });
+      if(a.length >= 3) out[k].s = a.slice(-30);
     }
 
     if(W){
       var syms = ITEMS.filter(function(x){ return x.sym; }).map(function(x){ return x.sym; });
+      if(SP) syms.push('^KS11');
       jobs.push(get(W + '/quote?us=' + encodeURIComponent(syms.join(',')) + '&crypto=btc').then(function(d){
         if(!d) return;
         var us = d.us || {}, cr = d.crypto || {};
-        ITEMS.forEach(function(x){ if(x.sym && us[x.sym]) put(x.k, us[x.sym].price, us[x.sym].chg); });
-        if(cr.btc) put('btc', cr.btc.price, cr.btc.chg);
+        ITEMS.forEach(function(x){ if(x.sym && us[x.sym]) put(x.k, us[x.sym].price, us[x.sym].chg, us[x.sym].spark); });
+        if(cr.btc) put('btc', cr.btc.price, cr.btc.chg, cr.btc.spark);
+        if(SP && us['^KS11']) ks = us['^KS11'];
       }));
       jobs.push(get(W + '/kr').then(function(d){
         if(d && d.kospi) put('kospi', d.kospi.price, d.kospi.chg);
@@ -567,6 +580,10 @@
     }
 
     return Promise.all(jobs).then(function(){
+      if(ks){
+        if(!out.kospi) put('kospi', ks.price, ks.chg, ks.spark);   /* 네이버가 안 되면 야후 값으로 */
+        else spark('kospi', ks.spark);
+      }
       var more = [];
       if(!out.btc || !out.gold){
         more.push(get('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,pax-gold&vs_currencies=usd&include_24hr_change=true').then(function(d){
