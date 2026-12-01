@@ -13,6 +13,17 @@
       주인에게만 보인다 — 로그인했거나, 이 브라우저에 예시가 아닌 글이 하나라도 있을 때.
       처음 온 방문자에게는 히어로가 예전 그대로 보인다.
 
+   2026-12-01 v4 — 버튼을 '바로 가기 카드'로 (회장님: "심플해서 좋지만 너무 기본적 — 고급스럽고 모던하게")
+      예전: 높이 32px 유리 알약 · 글자 한 줄. 지금: 높이 50px 카드 — 왼쪽 아이콘 타일 · 두 줄(이름 + 지금 상태 한 줄) · 오른쪽 키캡.
+        오늘 일기 쓰기  — '12월 1일 화요일 · 아직 비어 있어요' / '오늘 340자 썼어요 · 이어서'   (금빛 타일 · 지날 때 은은한 빛 한 번)
+        한 줄 담기      — '생각을 오늘 일기 끝에'
+        단어 찾기        — '내 사전 n단어'
+        이어 쓰기        — '<마지막으로 연 글 제목> · 1시간 전'
+        돌아볼 것 n      — '논거 1 · 일지 2 · 단어 12' (0인 것은 빼고)
+      나타날 때 카드가 70ms 간격으로 차례로 떠오른다 · 마우스를 올리면 2px 떠오르며 금빛 테두리.
+      휴대폰(≤768px): 두 칸 격자 — 오늘 일기 쓰기는 한 줄 전체, 나머지는 두 개씩(홀수로 남으면 마지막이 한 줄 전체) · 키캡 숨김.
+      '움직임 줄이기' 설정이면 떠오르기 · 빛 없음.
+
    로딩 순서: … → nn-polish.js → nn-quick.js → nn-route.js → nn-notes.js
    ══════════════════════════════════════════════════════════════════ */
 (function(){
@@ -166,37 +177,77 @@
   }
 
   /* ── ② 홈의 빠른 실행 줄 ── */
+  var SV = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   var ICON = {
-    pen:   '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.9 2.6l2.5 2.5L5.6 12.9l-3.1.6.6-3.1z"/><path d="M9.4 4.1l2.5 2.5"/></svg>',
-    find:  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.4"/><path d="M10.4 10.4L13.6 13.6"/></svg>',
-    back:  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 4L2.8 7.4l3.4 3.4"/><path d="M2.8 7.4h6.4a3.6 3.6 0 0 1 3.6 3.6v1"/></svg>',
-    plus:  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>',
-    clock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8l2.1 1.4"/></svg>'
+    pen:   SV + '<path d="M10.6 2.9l2.5 2.5-7.6 7.6-3.2.7.7-3.2z"/><path d="M9.1 4.4l2.5 2.5"/><path d="M8.5 13.3h4.6"/></svg>',
+    find:  SV + '<circle cx="7" cy="7" r="4.3"/><path d="M10.3 10.3l3.3 3.3"/><path d="M5.3 7h3.4"/></svg>',
+    back:  SV + '<path d="M6 4.2L2.7 7.4 6 10.6"/><path d="M2.9 7.4h6.3a3.7 3.7 0 0 1 3.7 3.7v.9"/></svg>',
+    plus:  SV + '<path d="M8 3v10M3 8h10"/></svg>',
+    clock: SV + '<circle cx="8" cy="8.4" r="5.2"/><path d="M8 5.6v2.8l1.9 1.2"/><path d="M6.4 1.9h3.2"/></svg>'
   };
+  var G = '232,196,126';   /* 사이트 금빛 */
   var CSS = [
-  '#nnQuick{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px;max-width:min(92vw,760px);pointer-events:auto;',
-  '  opacity:0;transform:translateY(5px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}',
+  '#nnQuick{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;max-width:min(94vw,1180px);pointer-events:auto;',
+  '  opacity:0;transform:translateY(4px);transition:opacity .5s ease,transform .6s cubic-bezier(.2,.7,.2,1)}',
   '#nnQuick.show{opacity:1;transform:none}',
-  '#nnQuick .nq-b{height:32px;display:inline-flex;align-items:center;gap:7px;padding:0 12px 0 10px;margin:0;',
-  '  border-radius:9px;cursor:pointer;white-space:nowrap;-webkit-appearance:none;appearance:none;',
-  '  font-family:\'Pretendard\',\'Noto Sans KR\',-apple-system,sans-serif;font-size:12.5px;font-weight:500;line-height:1;letter-spacing:-.005em;',
-  '  color:rgba(255,255,255,.9);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);',
-  '  -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);',
-  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 6px 18px -12px rgba(0,0,0,.6);text-shadow:none;',
-  '  transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .12s ease}',
-  '#nnQuick .nq-b:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.32);color:#fff}',
-  '#nnQuick .nq-b:active{transform:scale(.975)}',
-  '#nnQuick .nq-b svg{width:14px;height:14px;flex:none;opacity:.8}',
-  '#nnQuick .nq-b.pri{background:rgba(232,196,126,.14);border-color:rgba(232,196,126,.42);color:#f4e2b8}',
-  '#nnQuick .nq-b.pri:hover{background:rgba(232,196,126,.24);border-color:rgba(232,196,126,.75);color:#fff4d8}',
-  '#nnQuick .nq-dim{color:rgba(255,255,255,.52)}',
-  '#nnQuick .nq-ttl{display:inline-block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;line-height:1.25}',
-  '#nnQuick .nq-n{font-variant-numeric:tabular-nums;font-weight:700;color:#e8c47e}',
-  '#nnQuick kbd{font-family:\'JetBrains Mono\',ui-monospace,Consolas,monospace;font-size:9.5px;font-weight:600;line-height:1;',
-  '  color:rgba(255,255,255,.46);border:1px solid rgba(255,255,255,.17);border-radius:4px;padding:2.5px 4.5px;margin-left:2px;background:rgba(0,0,0,.18)}',
-  '#nnQuick .nq-b.pri kbd{color:rgba(244,226,184,.6);border-color:rgba(232,196,126,.32)}',
-  '@media (hover:none),(max-width:768px){#nnQuick{gap:6px;margin-top:14px}#nnQuick kbd{display:none}#nnQuick .nq-ttl{max-width:128px}}',
-  '@media (prefers-reduced-motion: reduce){#nnQuick{transition:none}#nnQuick .nq-b{transition:none}}'
+  /* 카드 — 어두운 유리(밝은 사진 위에서도 글자가 읽히게) + 위쪽 빛 한 줄 + 아래 깊은 그림자 */
+  '#nnQuick .nq-b{position:relative;overflow:hidden;height:50px;max-width:300px;display:inline-flex;align-items:center;gap:10px;padding:0 13px 0 9px;margin:0;',
+  '  border-radius:14px;cursor:pointer;text-align:left;white-space:nowrap;-webkit-appearance:none;appearance:none;',
+  '  font-family:\'Pretendard\',\'Noto Sans KR\',-apple-system,sans-serif;color:#f4f0e8;text-shadow:none;',
+  '  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015)),linear-gradient(180deg,rgba(20,20,26,.6),rgba(10,10,14,.5));',
+  '  border:1px solid rgba(255,255,255,.14);',
+  '  -webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);',
+  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 14px 32px -20px rgba(0,0,0,.95);',
+  '  transition:transform .28s cubic-bezier(.2,.8,.2,1),border-color .22s ease,background .22s ease,box-shadow .28s ease}',
+  '#nnQuick .nq-b:hover{transform:translateY(-2px);border-color:rgba(' + G + ',.45);background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.03)),linear-gradient(180deg,rgba(26,26,32,.66),rgba(12,12,16,.56));',
+  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 18px 36px -20px rgba(0,0,0,.95),0 10px 28px -16px rgba(' + G + ',.42)}',
+  '#nnQuick .nq-b:active{transform:translateY(0) scale(.985);transition-duration:.08s}',
+  '#nnQuick .nq-b:focus-visible{outline:none;border-color:rgba(' + G + ',.85);box-shadow:0 0 0 3px rgba(' + G + ',.25)}',
+  /* 왼쪽 아이콘 타일 */
+  '#nnQuick .nq-ic{flex:none;width:32px;height:32px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:rgba(255,255,255,.92);',
+  '  background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.14);',
+  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:background .22s ease,color .22s ease,border-color .22s ease}',
+  '#nnQuick .nq-ic svg{width:16px;height:16px}',
+  '#nnQuick .nq-b:hover .nq-ic{color:#fff3d6;border-color:rgba(' + G + ',.4);background:linear-gradient(145deg,rgba(' + G + ',.3),rgba(' + G + ',.06))}',
+  /* 두 줄 글 */
+  '#nnQuick .nq-tx{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}',
+  '#nnQuick .nq-tx b{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;line-height:1.15;letter-spacing:-.01em;color:#f7f3eb;white-space:nowrap}',
+  '#nnQuick .nq-tx i{display:block;font-style:normal;font-size:10.5px;font-weight:400;line-height:1.2;color:rgba(255,255,255,.52);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}',
+  '#nnQuick .nq-n{min-width:18px;height:17px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;',
+  '  font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;color:#1d1608;background:linear-gradient(145deg,#f4dfa9,#d4ae6a)}',
+  /* 키캡 */
+  '#nnQuick kbd{flex:none;align-self:center;margin-left:4px;font-family:\'JetBrains Mono\',ui-monospace,Consolas,monospace;font-size:9.5px;font-weight:600;line-height:1;',
+  '  color:rgba(255,255,255,.6);padding:3px 5px 3.5px;border-radius:5px;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03));',
+  '  border:1px solid rgba(255,255,255,.17);box-shadow:0 1px 0 rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.1)}',
+  /* 오늘 일기 쓰기 — 금빛 카드 · 금빛 타일 · 지날 때 빛 한 번 */
+  '#nnQuick .nq-b.pri{background:linear-gradient(135deg,rgba(' + G + ',.32),rgba(' + G + ',.1) 58%,rgba(' + G + ',.03)),linear-gradient(180deg,rgba(26,22,14,.66),rgba(12,10,7,.56));border-color:rgba(' + G + ',.55);',
+  '  box-shadow:inset 0 1px 0 rgba(255,240,205,.24),0 14px 34px -20px rgba(0,0,0,.95),0 10px 30px -18px rgba(' + G + ',.55)}',
+  '#nnQuick .nq-b.pri:hover{border-color:rgba(' + G + ',.85);background:linear-gradient(135deg,rgba(' + G + ',.42),rgba(' + G + ',.14) 58%,rgba(' + G + ',.04)),linear-gradient(180deg,rgba(30,25,15,.7),rgba(14,12,8,.6))}',
+  '#nnQuick .nq-b.pri .nq-ic{color:#2a1d07;border-color:rgba(255,240,205,.6);background:linear-gradient(145deg,#f8e6b8,#c9a25f);',
+  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 5px 14px -6px rgba(' + G + ',.9)}',
+  '#nnQuick .nq-b.pri .nq-tx b{color:#fff4d9}',
+  '#nnQuick .nq-b.pri .nq-tx i{color:rgba(255,236,200,.68)}',
+  '#nnQuick .nq-b.pri kbd{color:rgba(255,240,210,.78);border-color:rgba(' + G + ',.42);background:linear-gradient(180deg,rgba(' + G + ',.22),rgba(' + G + ',.06))}',
+  '#nnQuick .nq-b.pri::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:38%;pointer-events:none;opacity:0;transform:skewX(-18deg);',
+  '  background:linear-gradient(100deg,transparent,rgba(255,244,214,.26),transparent)}',
+  '#nnQuick .nq-b.pri:hover::after{animation:nqSheen .95s cubic-bezier(.3,.6,.3,1) forwards}',
+  '@keyframes nqSheen{0%{left:-45%;opacity:1}100%{left:125%;opacity:1}}',
+  /* 이어 쓰기 — 글 제목이 길면 줄임 */
+  '#nnQuick .nq-b[data-act="cont"] .nq-tx i{max-width:220px;color:rgba(255,255,255,.62)}',
+  /* 나타날 때 — 카드가 차례로 (뒤 상태를 잡지 않아 마우스 떠오르기와 겹치지 않는다) · 처음 한 번만(nq-done 뒤에는 글이 바뀌어도 다시 떠오르지 않음) */
+  '#nnQuick.show:not(.nq-done) .nq-b{animation:nqIn .7s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0) * 70ms + 60ms)}',
+  '@keyframes nqIn{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:none}}',
+  /* 휴대폰 — 두 칸 격자 */
+  '@media (hover:none),(max-width:768px){#nnQuick kbd{display:none}}',
+  '@media (max-width:768px){',
+  '  #nnQuick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px;max-width:none;width:100%}',
+  '  #nnQuick .nq-b{max-width:none;min-width:0;height:48px;padding:0 10px 0 8px;gap:9px;border-radius:13px}',
+  '  #nnQuick .nq-b.pri{grid-column:1/-1}',
+  '  #nnQuick .nq-b:last-child:nth-child(even){grid-column:1/-1}',
+  '  #nnQuick .nq-ic{width:30px;height:30px;border-radius:9px}',
+  '  #nnQuick .nq-tx i,#nnQuick .nq-b[data-act="cont"] .nq-tx i{max-width:100%}',
+  '}',
+  '@media (prefers-reduced-motion: reduce){#nnQuick,#nnQuick .nq-b,#nnQuick .nq-ic{transition:none}#nnQuick.show .nq-b{animation:none}#nnQuick .nq-b.pri:hover::after{animation:none}}'
   ].join('\n');
 
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
@@ -220,6 +271,31 @@
   function dueCount(){
     try { return (window.__nnReview && window.__nnReview.count) ? (window.__nnReview.count() || 0) : 0; }
     catch(e) { return 0; }
+  }
+
+  /* 카드 둘째 줄 — 지금 상태를 한 줄로 */
+  var WD = ['일','월','화','수','목','금','토'];
+  function pad2(n){ return (n < 10 ? '0' : '') + n; }
+  function todayYmd(){ var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function plain(h){ return String(h || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function dailySub(){
+    var d = new Date(), k = KN(), t = todayYmd(), n = null;
+    try { var a = (k && k.data && k.data.daily) || []; for (var j = 0; j < a.length; j++) if (a[j] && a[j].day === t){ n = a[j]; break; } } catch(e) {}
+    var len = n ? plain(n.content).replace(/\s/g, '').length : 0;
+    if (len) return '오늘 ' + len.toLocaleString() + '자 썼어요 · 이어서';
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일 · 아직 비어 있어요';
+  }
+  function findSub(){
+    var k = KN(), n = 0;
+    try { n = ((k && k.data && k.data.lexicon) || []).length; } catch(e) {}
+    return n ? '내 사전 ' + n.toLocaleString() + '단어' : '국어사전 · 내 사전';
+  }
+  function dueSub(){
+    var parts = [];
+    try { var c = window.__nnConv ? window.__nnConv.dueList().length : 0; if (c) parts.push('논거 ' + c); } catch(e) {}
+    try { var j = window.__nnJournal ? window.__nnJournal.dueList().length : 0; if (j) parts.push('일지 ' + j); } catch(e) {}
+    try { var v = (window.__nnSrs && window.__nnSrs.dueCount) ? window.__nnSrs.dueCount() : 0; if (v) parts.push('단어 ' + v); } catch(e) {}
+    return parts.join(' · ');
   }
 
   var shownOnce = false;
@@ -249,21 +325,34 @@
         }
       });
     }
-    var html = ''
-      + '<button type="button" class="nq-b pri" data-act="daily">' + ICON.pen + '<span>오늘 일기 쓰기</span><kbd>D</kbd></button>'
-      + '<button type="button" class="nq-b" data-act="cap">' + ICON.plus + '<span>한 줄 담기</span><kbd>N</kbd></button>'
-      + '<button type="button" class="nq-b" data-act="find">' + ICON.find + '<span>단어 찾기</span><kbd>L</kbd></button>';
+    var i = 0;
+    function card(act, cls, icon, name, sub, key, extra){
+      return '<button type="button" class="nq-b' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" style="--i:' + (i++) + '"' + (extra || '') + '>'
+        + '<span class="nq-ic">' + icon + '</span>'
+        + '<span class="nq-tx"><b>' + name + '</b>' + (sub ? '<i>' + sub + '</i>' : '') + '</span>'
+        + (key ? '<kbd>' + key + '</kbd>' : '') + '</button>';
+    }
+    var html = card('daily', 'pri', ICON.pen, '오늘 일기 쓰기', esc(dailySub()), 'D')
+      + card('cap', '', ICON.plus, '한 줄 담기', '생각을 오늘 일기 끝에', 'N')
+      + card('find', '', ICON.find, '단어 찾기', esc(findSub()), 'L');
     var rec = list(1, true)[0];
-    if (rec) html += '<button type="button" class="nq-b" data-act="cont" title="' + esc(rec.title) + '">' + ICON.back
-      + '<span class="nq-dim">이어 쓰기</span><span class="nq-ttl">' + esc(rec.title) + '</span></button>';
+    if (rec) html += card('cont', '', ICON.back, '이어 쓰기', esc(rec.title) + ' · ' + esc(ago(rec.at)), '', ' title="' + esc(rec.title) + '"');
     var due = dueCount();
-    if (due > 0) html += '<button type="button" class="nq-b" data-act="due">' + ICON.clock
-      + '<span>돌아볼 것</span><span class="nq-n">' + due + '</span></button>';
+    if (due > 0) html += card('due', '', ICON.clock, '돌아볼 것 <span class="nq-n">' + due + '</span>', esc(dueSub() || '밀린 기록을 한곳에'), '');
     if (row.__html !== html){ row.innerHTML = html; row.__html = html; }
 
     /* 히어로 문구가 나타난 뒤에 따라 나타난다 (인트로가 끝나기 전에는 숨어 있다) */
     var ready = shownOnce || deco.classList.contains('show');
-    if (ready){ shownOnce = true; requestAnimationFrame(function(){ row.classList.add('show'); }); }
+    if (ready){
+      shownOnce = true;
+      requestAnimationFrame(function(){
+        if (!row.classList.contains('show')){
+          row.classList.add('show');
+          /* 차례로 떠오르기는 처음 한 번만 — 창으로 돌아오거나 '2시간 전' 같은 글이 바뀌어 다시 그려도 그대로 */
+          setTimeout(function(){ row.classList.add('nq-done'); }, 1300);
+        }
+      });
+    }
   }
 
   function boot(){
