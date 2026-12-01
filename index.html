@@ -473,6 +473,7 @@
         <button type="button" class="kn-tab" data-k="media">미디어<i>MEDIA</i></button>
         <button type="button" class="kn-tab" data-k="economics">경제<i>ECONOMICS</i></button>
         <button type="button" class="kn-tab" data-k="daily">일기<i>DAILY</i></button>
+        <button type="button" class="kn-tab" data-k="stock">종목<i>STOCKS</i></button>
       </div>
 <div class="kn-pane" id="page-books">
     <div style="padding:30px 2.5rem 4rem; max-width:1200px; margin:0 auto; position:relative;">
@@ -581,6 +582,52 @@
         <div class="editor-placeholder">위 달력에서 날짜를 누르거나<br/>좌측에서 새 페이지를 만들어 오늘을 기록하세요.</div>
       </div>
     </div>
+  </div>
+</div>
+<div class="kn-pane" id="page-stock">
+    <div style="padding:30px 2.5rem 4rem; max-width:1200px; margin:0 auto;">
+    <div style="font-size:9px;letter-spacing:.26em;color:#ff8a7a;margin-bottom:1.2rem;font-family:'Bebas Neue',sans-serif;text-shadow:0 0 10px rgba(255,138,122,.6),0 0 22px rgba(255,138,122,.25)">STOCKS</div>
+    <h1 style="font-family:'Pretendard',sans-serif;font-weight:700;font-size:3.2rem;color:#f0ede6;margin-bottom:.5rem;letter-spacing:-.02em;text-shadow:0 0 22px rgba(255,138,122,.3)">종목 분석</h1>
+    <p style="font-size:11px;letter-spacing:.16em;color:rgba(255,138,122,.6);font-weight:300">Company Research Notes</p>
+    <div class="cove-line" style="max-width:520px;margin-top:18px;margin-bottom:8px;"></div>
+    <p class="hold-desc">갖고 있든 아니든, 공부하는 종목을 모아 생각을 쌓아 둡니다.<br/>종목을 고르면 그 종목의 공부 노트와 차트 · 재무 · 뉴스가 한 화면에 모이고, 노트를 쓴 날의 주가가 함께 남습니다.</p>
+
+<div class="pf-pane" id="page-portfolio">
+    <div class="hold-wrap">
+    <div class="hold-link" id="asHoldLink" style="display:none"></div>
+    <div class="hold-layout">
+      <aside class="hold-side" id="holdSide"></aside>
+
+      <section class="hold-detail">
+        <div class="stk-trow"><div class="hold-detail-title" id="holdTitle">—</div></div>
+        <div class="stk-notes" id="stkNotes">
+          <div class="stk-nhead" id="stkHead"></div>
+          <div class="editor-layout" id="stock-editor-layout">
+            <div class="editor-sidebar">
+              <div id="stock-sidebar-list" class="editor-sidebar-list"></div>
+            </div>
+            <div class="editor-main" id="stock-editor-main">
+              <button class="editor-back-btn" onclick="KnowledgeNotes.closeEditor('stock')">← 목록으로</button>
+              <div class="editor-placeholder">종목을 고르고 ＋ 새 노트를 눌러 공부한 내용을 적어 보세요.</div>
+            </div>
+          </div>
+        </div>
+        <div class="stk-mh"><b>차트 · 재무 · 뉴스</b><span>TradingView · 종목을 바꾸면 함께 바뀝니다</span></div>
+        <div class="hw-krw hw-krw-live" id="hwKrw"></div>
+        <div class="hold-w h-info"  id="hw-info"></div>
+        <div class="hold-w h-chart" id="hw-chart"></div>
+        <div class="hold-row">
+          <div class="hold-w h-half" id="hw-tech"></div>
+          <div class="hold-w h-half" id="hw-profile"></div>
+        </div>
+        <div class="hold-w h-fin"  id="hw-fin"></div>
+        <div class="hw-krw" id="hwKrwFin"></div>
+        <div class="hold-w h-news" id="hw-news"></div>
+        <div id="hwFmp"></div>
+      </section>
+    </div>
+  </div>
+</div>
   </div>
 </div>
   </div>
@@ -1094,7 +1141,6 @@
           <div class="as-navgrp">직접 입력 <span>여기 넣은 값이 자산 현황으로 모입니다</span></div>
           <button class="as-navbtn active" data-sec="networth"><span class="as-navi">💎</span> 자산 현황</button>
           <button class="as-navbtn" data-sec="stocks"><span class="as-navi">📈</span> 주식 · 평가액</button>
-          <button class="as-navbtn" data-sec="holdings"><span class="as-navi">🪙</span> 종목 분석</button>
           <button class="as-navbtn" data-sec="realty"><span class="as-navi">🏠</span> 부동산</button>
           <button class="as-navbtn" data-sec="income"><span class="as-navi">💰</span> 소득</button>
 
@@ -1126,32 +1172,6 @@
         </div>
       </aside>
       <main class="as-content" id="asContent"></main>
-<div class="pf-pane" id="page-portfolio" style="display:none">
-    <div class="hold-wrap">
-    <div class="as-sec-head">HOLDINGS</div>
-    <div class="as-sec-sub">종목 하나를 고르면 차트·재무·프로필·뉴스를 한 화면에 모아 봅니다. 수량·평단 같은 <b>금액은 '주식 · 평가액'</b> 칸에서 관리합니다.</div>
-    <div class="hold-link" id="asHoldLink" style="display:none"></div>
-    <div class="hold-layout">
-      <aside class="hold-side" id="holdSide"></aside>
-
-      <section class="hold-detail">
-        <div class="hold-detail-title" id="holdTitle">—</div>
-        <div class="hw-krw hw-krw-live" id="hwKrw"></div>
-        <div class="hold-w h-info"  id="hw-info"></div>
-        <div class="hold-w h-chart" id="hw-chart"></div>
-        <div class="hold-row">
-          <div class="hold-w h-half" id="hw-tech"></div>
-          <div class="hold-w h-half" id="hw-profile"></div>
-        </div>
-        <div class="hold-w h-fin"  id="hw-fin"></div>
-        <div class="hw-krw" id="hwKrwFin"></div>
-        <div class="hold-w h-news" id="hw-news"></div>
-        <div id="hwFmp"></div>
-      </section>
-    </div>
-  </div>
-  
-</div>
 
     </div>
   </div>
@@ -1602,9 +1622,9 @@
 
     </div>
     </div></div> </div>
-<script src="nn-core.js?v=48"></script>
+<script src="nn-core.js?v=49"></script>
 
-<script src="nn-bill.js?v=1"></script>
+<script src="nn-bill.js?v=2"></script>
 <div id="intelDrawer" class="intel-drawer" contenteditable="false">
   <div class="intel-drawer-header">
     <div class="intel-drawer-title" id="intelDrawerTitle">STOCK RESEARCH DOSSIER</div>
@@ -3412,6 +3432,6 @@
   else start();
 })();
 </script>
-<script src="nn-relations.js?v=29"></script><script src="nn-conviction.js?v=6"></script><script src="nn-journal.js?v=5"></script><script src="nn-flow.js?v=3"></script><script src="nn-modules.js?v=12"></script><script src="nn-mobilenav.js?v=3"></script><script src="nn-review.js?v=2"></script><script src="nn-fonts.js?v=1"></script><script src="nn-backup.js?v=2"></script><script src="nn-wealth.js?v=5"></script><script src="nn-daily.js?v=6"></script><script src="nn-tradelog.js?v=1"></script><script src="nn-lookup.js?v=6"></script><script src="nn-polish.js?v=5"></script><script src="nn-macronav.js?v=2"></script><script src="nn-quick.js?v=2"></script><script src="nn-route.js?v=3"></script><script src="nn-settings.js?v=3"></script><script src="nn-srs.js?v=5"></script><script src="nn-capture.js?v=3"></script><script src="nn-ticker.js?v=2"></script><script src="nn-masters.js?v=6"></script><script src="nn-rx-data.js?v=2"></script><script src="nn-research.js?v=2"></script><script src="nn-follow.js?v=2"></script><script src="nn-notes.js?v=7"></script>
+<script src="nn-relations.js?v=30"></script><script src="nn-conviction.js?v=6"></script><script src="nn-journal.js?v=5"></script><script src="nn-flow.js?v=4"></script><script src="nn-modules.js?v=12"></script><script src="nn-mobilenav.js?v=3"></script><script src="nn-review.js?v=2"></script><script src="nn-fonts.js?v=1"></script><script src="nn-backup.js?v=2"></script><script src="nn-stocks.js?v=1"></script><script src="nn-daily.js?v=6"></script><script src="nn-tradelog.js?v=1"></script><script src="nn-lookup.js?v=6"></script><script src="nn-polish.js?v=5"></script><script src="nn-macronav.js?v=2"></script><script src="nn-quick.js?v=3"></script><script src="nn-route.js?v=4"></script><script src="nn-settings.js?v=4"></script><script src="nn-srs.js?v=6"></script><script src="nn-capture.js?v=3"></script><script src="nn-ticker.js?v=3"></script><script src="nn-masters.js?v=6"></script><script src="nn-rx-data.js?v=2"></script><script src="nn-research.js?v=2"></script><script src="nn-follow.js?v=2"></script><script src="nn-notes.js?v=8"></script>
 </body>
 </html>

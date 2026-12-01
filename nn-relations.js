@@ -12,6 +12,9 @@
      · 방향은 저장하되, 조회는 양방향으로 한다.
      · 원본이 삭제되면 조회 시점에 걸러낸다(자동 삭제하지 않음 — 복구 여지를 남김).
 
+   2026-11-30 — 종목 공부 노트(note:stock:…)도 잇고 열 수 있다. 종목(asset · holding)을 누르면
+     KNOWLEDGE › 종목에서 그 종목을 고른 채로 연다(nn-stocks.js).
+
    로딩 순서: nn-core.js → nn-assets.js → nn-relations.js → nn-modules.js
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -50,11 +53,11 @@
   /* ── 대상 정보 해석 (표시용) ──────────────────────────── */
   var TAB_LABEL = {
     books:'BOOKS', lexicon:'LEXICON', media:'MEDIA',
-    economics:'ECONOMICS', thesis:'THESIS'
+    economics:'ECONOMICS', thesis:'THESIS', stock:'종목 노트'
   };
   var TAB_COLOR = {
     books:'#c9a96e', lexicon:'#9ba8b5', media:'#7fa8d4',
-    economics:'#8fb98f', thesis:'#e0709c'
+    economics:'#8fb98f', thesis:'#e0709c', stock:'#ff8a7a'
   };
   function customTab(type){
     try{
@@ -76,10 +79,12 @@
       return {
         ref: ref, kind:'note', type:r.type, id:r.id,
         exists: !!n,
-        title: n ? (n.title || '제목 없는 페이지') : '삭제된 기록',
+        title: n ? (n.title || (r.type === 'stock' ? String(n.tk || '') + ' 공부 노트' : '제목 없는 페이지')) : '삭제된 기록',
         label: ct ? (ct.name || '내 탭') : (TAB_LABEL[r.type] || r.type.toUpperCase()),
         color: ct ? (ct.color || '#c9a96e') : (TAB_COLOR[r.type] || '#c9a96e'),
         open: function(){
+          /* 종목 노트는 그 종목을 고른 채로 연다 */
+          if(r.type === 'stock' && window.__nnStocks && window.__nnStocks.openNote){ window.__nnStocks.openNote(r.id); return; }
           if(typeof switchPage !== 'function') return;
           switchPage(r.type);
           setTimeout(function(){
@@ -104,7 +109,10 @@
         title: nm ? (tk + ' · ' + nm) : tk,
         label: held ? 'HOLDINGS' : 'WATCHLIST',
         color: held ? '#b28ad4' : '#7fa8d4',
-        open: function(){ if(typeof switchPage === 'function') switchPage(held ? 'portfolio' : 'research'); }
+        open: function(){
+          if(held && window.__nnStocks && window.__nnStocks.open){ window.__nnStocks.open(tk); return; }
+          if(typeof switchPage === 'function') switchPage(held ? 'portfolio' : 'research');
+        }
       };
     }
 
@@ -119,7 +127,10 @@
         ref:ref, kind:'holding', id:tk2, exists:true,
         title: nm2 ? (tk2 + ' · ' + nm2) : tk2,
         label:'HOLDINGS', color:'#b28ad4',
-        open: function(){ if(typeof switchPage === 'function') switchPage('portfolio'); }
+        open: function(){
+          if(window.__nnStocks && window.__nnStocks.open){ window.__nnStocks.open(tk2); return; }
+          if(typeof switchPage === 'function') switchPage('portfolio');
+        }
       };
     }
 
@@ -257,7 +268,7 @@
   function candidates(excludeRef){
     var out = [];
     var k = window.KnowledgeNotes;
-    var tabs = ['books','lexicon','media','economics','thesis'];
+    var tabs = ['books','lexicon','media','economics','thesis','stock'];
     try{
       var custom = window.__nnCustomTabs ? window.__nnCustomTabs() : [];
       custom.forEach(function(t){ tabs.push(t.id); });

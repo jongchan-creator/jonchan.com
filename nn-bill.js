@@ -22,9 +22,10 @@
      · 비행: 날개와 지폐가 한 몸으로 날갯짓에 맞춰 오르내린다(내려칠 때 살짝 떠오름) —
        네 번 치고 잠깐 활공. 눌러 맞히기 쉽게 보이지 않는 손잡이를 조금 넓혔다.
        마우스를 올리면 뒤에 은은한 금빛.
+     · 가끔(세 번에 한 번쯤) 길 가운데서 공중제비로 한 바퀴 — 원 반지름 46~80px(화면 짧은 쪽의 7.2%) · 2026-11-30
    그대로: 8~15초마다 한 장 · 실물 지폐 그림 랜덤($100 / ₩50,000) · 그림이 안 오면 SVG 지폐 ·
            설정 › 화면 › '날아다니는 지폐' 스위치(nn_bill_off_v1) · '움직임 줄이기' 설정이면 쉼
-   시험용: window.__nnBill.burst(x, y, v) · .spawn() · .stat
+   시험용: window.__nnBill.burst(x, y, v) · .spawn({loop, fromLeft}) · .stat(.lastFlight) · .loopRadius(W, H)
    ══════════════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
@@ -141,7 +142,36 @@
 
   function isOff(){ var off=false; try{ off=document.documentElement.classList.contains('nn-bill-off') || localStorage.getItem('nn_bill_off_v1')==='1'; }catch(e){} return off; }
 
-  function spawn(){
+  /* ── 가끔 한 바퀴 (2026-11-30 · 회장님: "날아가는 동선을 가끔은 360도로 돌아가는 것도 — 원이 너무 작지도 크지도 않게") ──
+     비행기 공중제비처럼 위로 당겨 올라가 뒤집혀 한 바퀴 돌고 원래 높이로 내려와 앞으로 계속 간다.
+     · 세 번에 한 번쯤(LOOP_P) · 한 비행에 한 번 · 길의 가운데쯤(30~65%)에서 · 원 전체가 화면 안에 들어올 때만
+     · 반지름 = 화면 짧은 쪽의 7.2% 를 46~80px 로 묶음(1440×900 → 약 65px · 휴대폰 → 46px) — 지폐(62px) 한 장 남짓
+     · 돌면서 앞으로 반지름의 35% 만큼 나아간다(제자리에서 도는 것보다 자연스럽다) · 지폐도 길을 따라 한 바퀴 돈다
+     · 같은 빠르기로 보이게 키프레임 시각을 길이에 비례해 나눈다(돌 때만 조금 천천히) */
+  var LOOP_P = 0.35;
+  function loopRadius(W, H){ return Math.max(46, Math.min(80, Math.min(W, H) * 0.072)); }
+  function makeLoop(pts, fromLeft, W, H, force){
+    var n = pts.length, r = loopRadius(W, H) * rand(0.94, 1.06), drift = r * 0.35, K = 44;
+    for (var tries = 0; tries < 8; tries++){
+      var i = Math.floor(rand(0.30, 0.65) * (n - 1));
+      if (i < 2 || i > n - 3) continue;
+      var a = pts[i - 1], b = pts[i + 1], fx = b[0] - a[0], fy = b[1] - a[1], fl = Math.sqrt(fx * fx + fy * fy) || 1;
+      fx /= fl; fy /= fl;
+      var wx = fy, wy = -fx; if (wy > 0){ wx = -wx; wy = -wy; }         /* 위쪽(화면 위)으로 당겨 오른다 */
+      var P = pts[i], L = [], ok = true;
+      for (var k = 1; k <= K; k++){
+        var u = k / K, A = r * Math.sin(TAU * u) + drift * u, Bv = r * (1 - Math.cos(TAU * u));
+        var x = P[0] + A * fx + Bv * wx, y = P[1] + A * fy + Bv * wy;
+        if (x < 14 || x > W - 14 || y < H * 0.06 || y > H * 0.93){ ok = false; break; }
+        L.push([x, y, u, A, Bv]);
+      }
+      if (ok) return { i: i, pts: L, fx: fx, fy: fy, r: r, drift: drift };
+    }
+    return null;
+  }
+
+  function spawn(opt){
+    opt = opt || {};
     /* 설정 › 화면 › '날아다니는 지폐' 를 끄면 쉰다 (개선제안 V-5) */
     if(paused || current || isOff()){ schedule(); return; }
     var W=innerWidth, H=innerHeight, m=70;
@@ -151,7 +181,7 @@
     var im=el.querySelector('.fm-img'); if(im){ im.onerror=function(){ el.innerHTML=SVG; }; }
     layer.appendChild(el); current=el;
 
-    var fromLeft=Math.random()<0.5;
+    var fromLeft = opt.fromLeft != null ? !!opt.fromLeft : Math.random()<0.5;
     var y0=rand(H*0.14,H*0.72), y1=rand(H*0.14,H*0.72);
     var entry=[fromLeft?-m:W+m, y0], exit=[fromLeft?W+m:-m, y1];
     var n=4, amp=rand(90,190), ph=rand(0,TAU), way=[entry];
@@ -160,14 +190,40 @@
                 Math.max(H*0.08, Math.min(H*0.86, entry[1]+(exit[1]-entry[1])*t + Math.sin(ph+t*Math.PI*rand(1.6,2.3))*amp*(1-t*0.25)))]);
     }
     way.push(exit);
-    var pts=crSample(way,14), frames=[];
-    for(var q=0;q<pts.length;q++){
-      var dx=(pts[Math.min(pts.length-1,q+1)][0]-pts[Math.max(0,q-1)][0]);
-      var dy=(pts[Math.min(pts.length-1,q+1)][1]-pts[Math.max(0,q-1)][1]);
-      var rot=Math.max(-13,Math.min(13, Math.atan2(dy,Math.abs(dx))*57.3*0.32 * (dx<0?-1:1) ));
-      frames.push({transform:'translate('+pts[q][0].toFixed(1)+'px,'+pts[q][1].toFixed(1)+'px) translate(-31px,-10px) rotate('+rot.toFixed(1)+'deg)', offset:q/(pts.length-1)});
+    var base=crSample(way,14);
+    var loop = (opt.loop === false) ? null : ((opt.loop || Math.random() < LOOP_P) ? makeLoop(base, fromLeft, W, H) : null);
+    /* 최종 점 목록: [x, y, 가중치(시간), 고리 진행(없으면 -1)] */
+    var pts = [], q;
+    for (q = 0; q < base.length; q++){
+      if (loop && q > loop.i){ pts.push([base[q][0] + loop.drift * loop.fx, base[q][1] + loop.drift * loop.fy, 1, -1]); continue; }
+      pts.push([base[q][0], base[q][1], 1, -1]);
+      if (loop && q === loop.i) loop.pts.forEach(function(L){ pts.push([L[0], L[1], 1.12, L[2], L[3], L[4]]); });
     }
-    var anim=el.animate(frames,{duration:rand(16000,22000),easing:'linear'});
+    var sgn = fromLeft ? -1 : 1, rotP = 0, spin = 0, lastA = 0, frames = [], cum = [0], total = 0;
+    for (q = 1; q < pts.length; q++){ var ddx = pts[q][0] - pts[q-1][0], ddy = pts[q][1] - pts[q-1][1]; total += Math.sqrt(ddx*ddx + ddy*ddy) * pts[q][2]; cum.push(total); }
+    var baseLen = 0; for (q = 1; q < base.length; q++){ var bx = base[q][0]-base[q-1][0], by = base[q][1]-base[q-1][1]; baseLen += Math.sqrt(bx*bx + by*by); }
+    for (q = 0; q < pts.length; q++){
+      var rot;
+      if (pts[q][3] >= 0){
+        /* 고리 안 — 길의 방향을 따라 한 바퀴(이어지게 각도를 풀어서 0 → 360°) */
+        var u = pts[q][3], da = 2 * Math.PI * loop.r * Math.cos(TAU * u) + loop.drift, db = 2 * Math.PI * loop.r * Math.sin(TAU * u);
+        var ang = Math.atan2(db, da); while (ang < lastA - Math.PI) ang += TAU; lastA = ang;
+        rot = rotP + sgn * ang * 57.2958;
+        if (u >= 1) spin = sgn * 360;
+      } else {
+        var dx=(pts[Math.min(pts.length-1,q+1)][0]-pts[Math.max(0,q-1)][0]);
+        var dy=(pts[Math.min(pts.length-1,q+1)][1]-pts[Math.max(0,q-1)][1]);
+        if (pts[Math.min(pts.length-1,q+1)][3] >= 0 && pts[q][3] < 0 && !spin){ dx = loop.fx; dy = loop.fy; }   /* 고리 들어가기 바로 전 — 고리 첫 방향 */
+        rot=Math.max(-13,Math.min(13, Math.atan2(dy,Math.abs(dx))*57.3*0.32 * (dx<0?-1:1) ));
+        if (loop && q === loop.i){ rotP = rot; lastA = 0; }
+        rot += spin;
+      }
+      frames.push({transform:'translate('+pts[q][0].toFixed(1)+'px,'+pts[q][1].toFixed(1)+'px) translate(-31px,-10px) rotate('+rot.toFixed(1)+'deg)', offset: total ? cum[q] / total : q / (pts.length - 1)});
+    }
+    frames[frames.length - 1].offset = 1;
+    var dur = rand(16000,22000) * (baseLen ? Math.max(1, total / baseLen) : 1);
+    var anim=el.animate(frames,{duration:dur,easing:'linear'});
+    STAT.lastFlight = { loop: !!loop, r: loop ? Math.round(loop.r) : 0, dur: Math.round(dur), keys: frames.length };
     anim.onfinish=function(){ finish(); };
     el.addEventListener('pointerdown',function(ev){
       if(el.__d || (ev.button && ev.button>0)) return;
@@ -543,7 +599,8 @@
       s.wings=[{ x:s.x-(s.bw/2+5), y:s.y-1, side:-1, a:0 }, { x:s.x+(s.bw/2+5), y:s.y-1, side:1, a:0 }];
       burst(s,v); return STAT.last;
     },
-    spawn:function(){ if(current) return false; clearTimeout(timer); spawn(); return !!current; },
+    spawn:function(o){ if(current) return false; clearTimeout(timer); spawn(o); return !!current; },   /* o: { loop:true|false, fromLeft } */
+    loopRadius:loopRadius,
     stat:STAT
   };
 })();

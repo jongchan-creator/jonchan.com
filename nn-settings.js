@@ -33,7 +33,7 @@
     var h = Math.floor(m / 60); if (h < 24) return h + '시간 전';
     return Math.floor(h / 24) + '일 전';
   }
-  var GROUP = { vault:'노트', assets:'자산', holdings:'보유 종목', watch:'추적 종목', misc:'설정·기타', hub:'홈 꾸미기' };
+  var GROUP = { vault:'노트', assets:'자산', holdings:'종목 분석 목록', watch:'추적 종목', misc:'설정·기타', hub:'홈 꾸미기' };
 
   /* ── 지금 상태 ── */
   function state(){
@@ -60,6 +60,11 @@
   '  transition:color .2s ease,border-color .2s ease,background-color .2s ease}',
   '#nnSync:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.3)}',
   '#nnSync i{width:7px;height:7px;border-radius:50%;flex:none;background:currentColor}',
+  /* 글자가 바뀌어도 알약 폭은 그대로(2026-11-30) — 나올 수 있는 낱말을 모두 같은 칸에 겹쳐 두고 지금 것만 보인다.
+     예전엔 '동기화' → '저장 중'(+3.5px) · '저장됨 ✓'(+12px)로 알약이 넓어질 때마다 왼쪽 메뉴 글자가 밀렸다 */
+  '#nnSync .t{display:inline-grid;justify-items:center}',
+  '#nnSync .t>span{grid-area:1/1}',
+  '#nnSync .t>.sz{visibility:hidden}',
   '#nnSync.k-local i,#nnSync.k-off i{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor}',
   '#nnSync.k-ok{color:#9fe3b9;border-color:rgba(74,222,128,.3)}',
   '#nnSync.k-ok i{background:#4ade80;box-shadow:0 0 6px rgba(74,222,128,.75)}',
@@ -108,6 +113,7 @@
 
   /* ── 알약 ── */
   var pill = null, flashUntil = 0, lastKey = '';
+  var PILL_WORDS = ['동기화', '저장 중', '저장됨 ✓', '확인 중', '이 기기', '다시 시도', '오프라인'];   /* state() · 반짝임이 쓰는 낱말 전부 — 가장 긴 것이 알약 폭 */
   function ensurePill(){
     if (pill && document.body.contains(pill)) return pill;
     var links = document.getElementById('fnCtas') || document.querySelector('.nav-links');
@@ -116,7 +122,8 @@
     pill = document.createElement('button');
     pill.type = 'button'; pill.id = 'nnSync';
     pill.setAttribute('aria-live', 'polite');
-    pill.innerHTML = '<i aria-hidden="true"></i><span class="t"></span>';
+    pill.innerHTML = '<i aria-hidden="true"></i><span class="t"><span class="v"></span>'
+      + PILL_WORDS.map(function(w){ return '<span class="sz" aria-hidden="true">' + esc(w) + '</span>'; }).join('') + '</span>';
     links.insertBefore(pill, w);
     pill.addEventListener('click', function(e){ e.stopPropagation(); togglePop(); });
     return pill;
@@ -133,7 +140,7 @@
       if (key !== lastKey){
         lastKey = key;
         p.className = cls;
-        p.querySelector('.t').textContent = txt;
+        p.querySelector('.t .v').textContent = txt;
         p.title = title;
         p.setAttribute('aria-label', '저장 상태: ' + txt);
       }
@@ -300,7 +307,7 @@
 
   /* ── 백업 목록 ── */
   var KIND = { auto:'자동', pre:'되돌리기 직전' };
-  var GROUPK = { vault:'노트', assets:'자산', holdings:'보유 종목', watch:'추적 종목', misc:'설정·기타', hub:'홈 꾸미기' };
+  var GROUPK = { vault:'노트', assets:'자산', holdings:'종목 분석 목록', watch:'추적 종목', misc:'설정·기타', hub:'홈 꾸미기' };
   function parseArr(s){ try { var a = JSON.parse(s || 'null'); return Array.isArray(a) ? a.length : null; } catch(e) { return null; } }
   function countsOf(data){
     var out = [];
@@ -308,13 +315,13 @@
     try {
       var v = JSON.parse(data.nn_knowledge_vault_v2 || 'null');
       if (v && typeof v === 'object'){
-        add('책', (v.books || []).length); add('용어', (v.lexicon || []).length); add('일기', (v.daily || []).length);
+        add('책', (v.books || []).length); add('용어', (v.lexicon || []).length); add('일기', (v.daily || []).length); add('종목 노트', (v.stock || []).length);
         add('경제', (v.economics || []).length); add('미디어', (v.media || []).length);
       }
     } catch(e) {}
     add('논거', parseArr(data.nn_conviction_v1));
     add('일지', parseArr(data.nn_journal_v1));
-    add('보유', parseArr(data.nn_hold_v2));
+    add('종목 분석', parseArr(data.nn_hold_v2));
     return out;
   }
   var WD = ['일','월','화','수','목','금','토'];

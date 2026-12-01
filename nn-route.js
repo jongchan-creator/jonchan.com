@@ -9,7 +9,8 @@
 
    이제 주소 끝에 위치를 적는다.
      (없음)            홈
-     #/notes/daily     NOTES 의 일기      (books · lexicon · media · economics · daily)
+     #/notes/daily     NOTES 의 일기      (books · lexicon · media · economics · daily · stock)
+     #/notes/stock     NOTES 의 종목 분석 (v4 · 2026-11-30 — ASSETS 에서 옮겨 옴. 옛 주소 #/assets/holdings 도 여기로)
      #/assets/stocks   ASSETS 의 주식      (asNav 의 data-sec 값 그대로)
      #/macro  #/thesis  #/research  #/conviction  #/journal  #/flow  #/about
      #/research/follow  리서치의 팔로업 데스크 (v3 · 2026-11-30 — 발굴은 #/research)
@@ -29,9 +30,9 @@
   if (window.__nnRoute) return;
   if (/[?&]share=/.test(location.search)) return;      /* 읽기 전용 공유 보기 */
 
-  var NOTES = ['books','lexicon','media','economics','daily'];
+  var NOTES = ['books','lexicon','media','economics','daily','stock'];
   var SEC_KEY = 'nn_assets_sec_v1';                    /* ASSETS 에서 마지막으로 보던 섹션 (이 기기에만) */
-  var LABEL = { home:'', notes:'NOTES', books:'책', lexicon:'용어', media:'미디어', economics:'경제', daily:'일기',
+  var LABEL = { home:'', notes:'NOTES', books:'책', lexicon:'용어', media:'미디어', economics:'경제', daily:'일기', stock:'종목 분석',
                 thesis:'THESIS', macro:'MACRO', research:'RESEARCH', assets:'ASSETS', conviction:'CONVICTION',
                 journal:'JOURNAL', flow:'FLOW', about:'ABOUT' };
   var baseTitle = document.title || 'NEWNORMAL';
@@ -54,9 +55,7 @@
       return (R && R.mode && R.mode() === 'follow') ? 'research/follow' : 'research';
     }
     if (n === 'assets'){
-      var pg = document.getElementById('page-assets'), sec = '';
-      if (pg && pg.classList.contains('as-holding')) sec = 'holdings';
-      else { var b = document.querySelector('#asNav .as-navbtn.active'); sec = b ? (b.getAttribute('data-sec') || '') : ''; }
+      var b = document.querySelector('#asNav .as-navbtn.active'), sec = b ? (b.getAttribute('data-sec') || '') : '';
       return 'assets' + (sec ? '/' + sec : '');
     }
     return n || 'home';
@@ -111,6 +110,8 @@
     if (typeof sw !== 'function') return;
     route = route || 'home';
     var p = route.split('/'), name = p[0], sub = p[1] || '';
+    /* 옛 주소 — '종목 분석'은 2026-11-30 에 ASSETS 에서 KNOWLEDGE › 종목으로 옮겼다 */
+    if (name === 'assets' && sub === 'holdings'){ name = 'notes'; sub = 'stock'; }
     applying = true;
     try {
       /* 앱 바로가기(nn-app.webmanifest)용 — 오늘 일기 · 단어 찾기. 연 뒤에는 주소가 실제 화면(#/notes/…)으로 바뀐다 */
@@ -173,6 +174,7 @@
       if (name === 'assets' && !applying){
         try {
           var sec = localStorage.getItem(SEC_KEY) || '';
+          if (sec === 'holdings') sec = '';            /* 옮겨 간 칸 — 기억해 둔 값이 남아 있어도 무시 */
           var cur = current();
           if (sec && cur.indexOf('assets') === 0 && cur !== 'assets/' + sec){
             var b = document.querySelector('#asNav .as-navbtn[data-sec="' + sec + '"]');

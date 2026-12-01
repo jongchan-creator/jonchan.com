@@ -17,6 +17,11 @@
    THESIS 는 넣지 않았다
      그쪽은 thWrap·thTagBox·thCards 로 된 자기 UI 라 성격이 다르다.
 
+   2026-11-30 — 여섯 번째 칸 '종목 STOCKS'(nn-stocks.js)
+     ASSETS 에 있던 '종목 분석'을 옮겨 와 종목별 공부 노트를 붙였다.
+     옛 이름 switchPage('portfolio') 도 이 칸으로 보낸다(맥락 · FLOW · 예전 링크).
+     칸을 보여 줄 때마다 'nn:notes-tab' 알림을 쏜다 — 트레이딩뷰 위젯은 보이는 상태에서 그려야 해서다.
+
    로딩 순서: … → nn-diary.js → nn-backup.js → nn-notes.js  (맨 마지막)
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -24,7 +29,7 @@
   if(window.__nnNotes) return;
 
   var KEY   = 'nn_notes_tab_v1';
-  var TYPES = ['books','lexicon','media','economics','daily'];
+  var TYPES = ['books','lexicon','media','economics','daily','stock'];
   var cur   = null;
 
   function remember(t){ try{ localStorage.setItem(KEY, t); }catch(e){} }
@@ -63,6 +68,7 @@
     }catch(e){}
 
     if(!opts.silent) try{ window.scrollTo(0, 0); }catch(e){}
+    try{ window.dispatchEvent(new CustomEvent('nn:notes-tab', { detail:{ type:type } })); }catch(e){}
   }
 
   function bind(){
@@ -82,6 +88,7 @@
     var orig = window.switchPage;
     var wrapped = function(name){
       var want = null;
+      if(name === 'portfolio') name = 'stock';          /* 옛 '보유 종목' 탭 → KNOWLEDGE › 종목 (2026-11-30) */
       if(TYPES.indexOf(name) >= 0){ want = name; name = 'notes'; }
       var r = orig.call(this, name);
       if(name === 'notes'){
@@ -137,13 +144,15 @@
        LEXICON    #aeb1b4  (.nbtn.lexicon-btn:hover)
        MEDIA      #7fbef5  (.nbtn.media-btn:hover)
        ECONOMICS  #7fd58c  (.nbtn.econ-btn:hover)
-       DAILY      #c2a0e8  (새로 만든 칸 — 옛 HOLDINGS 보라) */
+       DAILY      #c2a0e8  (새로 만든 칸 — 옛 HOLDINGS 보라)
+       STOCKS     #ff8a7a  (2026-11-30 — ASSETS 에서 옮겨 온 종목 분석 · 산호빛 빨강) */
   '.kn-tab[data-k="books"]    {--kc:#f5c75c;--kg:244,182,37}',
   '.kn-tab[data-k="lexicon"]  {--kc:#aeb1b4;--kg:174,177,180}',
   '.kn-tab[data-k="media"]    {--kc:#7fbef5;--kg:138,180,212}',
   '.kn-tab[data-k="economics"]{--kc:#7fd58c;--kg:122,158,126}',
   /* 일기 — HOLDINGS 가 ASSETS 빨강으로 옮겨가며 비운 보라를 물려받았다 */
   '.kn-tab[data-k="daily"]   {--kc:#c2a0e8;--kg:194,160,232}',
+  '.kn-tab[data-k="stock"]   {--kc:#ff8a7a;--kg:255,138,122}',
   /* ⚠ 호버·선택 때 배경을 칠하지 않는다 (2026-09-21)
      색을 옅게 깐 배경이 사진 배경 위에서 허연 막처럼 보여 상징색을 오히려 죽였다.
      배경은 그대로 두고 글자·테두리·글로우만 제 색으로 쨍하게 켠다. */
@@ -192,6 +201,23 @@
   '  color:var(--kc)!important;border-color:var(--kc)!important;',
   '  background:transparent!important;',
   '  text-shadow:0 0 3px rgba(0,0,0,.85),0 0 10px rgba(var(--kg),.9)!important}',
+  /* ── 휴대폰 · 좁은 창에서 글 편집기가 오른쪽으로 잘리던 것 (2026-11-30) ──
+     툴바 HTML 의 '들여쓰기' 묶음 안에 색 묶음이 통째로 들어가 있어(태그 짝이 어긋난 채 굳은 마크업) 그 묶음 하나가 528px 이다.
+     묶음은 줄바꿈을 안 하고, 격자 칸(1fr)은 가장 넓은 내용만큼 늘어나서 편집기 전체가 582px 로 화면 밖까지 나갔다
+     (일기 · 경제 · 책 · 종목 노트 모두). 칸은 화면 폭을 넘지 않게(minmax(0,1fr)) · 툴바 묶음은 접히게 한다. */
+  '@media (max-width:900px){',
+  '  .editor-layout.editing{grid-template-columns:minmax(0,1fr)!important}',
+  '  .editor-layout.editing .editor-main{min-width:0!important;max-width:100%!important}',
+  '  .editor-layout.editing .editor-toolbar .tb-grp,.editor-layout.editing .editor-toolbar .tb-color-group{flex-wrap:wrap!important;max-width:100%}',
+  '}',
+  /* 휴대폰은 툴바를 한 줄로 두고 옆으로 밀어 쓴다 — 접으면 아홉 줄(약 420px)이 되어, 따라 내려오는 툴바가 화면 절반을 가렸다 */
+  '@media (max-width:760px){',
+  '  .editor-layout.editing .editor-toolbar{flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;',
+  '    row-gap:0!important;padding:7px 10px!important;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}',
+  '  .editor-layout.editing .editor-toolbar::-webkit-scrollbar{display:none}',
+  '  .editor-layout.editing .editor-toolbar .tb-grp,.editor-layout.editing .editor-toolbar .tb-color-group{flex-wrap:nowrap!important;flex:none;max-width:none}',
+  '  .editor-layout.editing .editor-toolbar .tb-grp::before{display:none}',
+  '}',
   '@media (max-width:760px){',
   '  .kn-tabs{padding:66px 1.2rem 0;gap:5px}',
   '  .kn-tab{font-size:12.5px;padding:8px 12px}',

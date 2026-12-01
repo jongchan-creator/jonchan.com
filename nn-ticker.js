@@ -21,6 +21,11 @@
       맥락 칸 아래에 [＋ NVDA 논거와 잇기] 칩이 뜬다. 누르면 그 논거와 이어지고(되돌리기 가능),
       논거 화면의 맥락 칸에 이 일기가 나타난다. 논거가 없는 종목은 [NVDA ↗](종목 한 장)만 보인다.
 
+   ⑤ 2026-11-30 — 종목 공부 노트(KNOWLEDGE › 종목 · nn-stocks.js)
+      · 명부에 노트가 있는 종목도 넣는다(목록에서 뺀 종목이라도 찾힌다)
+      · 한 장에 '종목 공부 노트' 칸 — 본문에 티커를 안 적어도 그 종목 노트는 다 모인다(누르면 그 노트로)
+      · 단추: 목록에 있으면 [종목 분석 열기] [공부 노트 쓰기], 없으면 [종목 분석에 넣기](추가 창이 채워져 열린다)
+
    ④ 2026-11-23 더한 것
       · 논거 화면에 '이 종목이 나온 일기'를 날짜순으로 모은다 (R-3 마무리) — 줄마다 [＋ 잇기] · 누르면 그 일기로
       · 자동완성을 종목 분석(Tenbagger Lab) 칸에도 (S-6)
@@ -58,7 +63,7 @@
       if (!e.name) e.name = n;
       e.names[n.toLowerCase()] = n;
     }
-    /* 보유 종목 (종목 분석) */
+    /* 종목 분석 목록 (KNOWLEDGE › 종목 — 공부하는 종목) */
     var H = (window.HOLDINGS && window.HOLDINGS.length) ? window.HOLDINGS : rd('nn_hold_v2', []);
     (H || []).forEach(function(h){
       var e = ent(h && h.tk); if (!e) return;
@@ -66,6 +71,17 @@
       if (h.sym && h.sym.indexOf(':') > 0) e.exch = h.sym.split(':')[0];
       nm(e, h.nm);
     });
+    /* 종목 공부 노트 — 목록에서 뺀 종목의 노트도 남아 있다 */
+    try {
+      var SN = (KN() && KN().data && KN().data.stock) || [];
+      SN.forEach(function(n){
+        var e = ent(n && n.tk); if (!e) return;
+        e.src.stk = (e.src.stk || 0) + 1;
+        if (!e.sym && n.sym) e.sym = n.sym;
+        if (!e.exch && n.sym && n.sym.indexOf(':') > 0) e.exch = n.sym.split(':')[0];
+        nm(e, n.nm);
+      });
+    } catch(x) {}
     /* 주식 평가액 · 모의 투자 */
     var A = rd('nn_assets_v1', {}) || {};
     (A.stocks || []).forEach(function(s){ var e = ent(s && s.ticker); if (!e) return; e.src.stock = 1; if (s.ccy) e.ccy = s.ccy; nm(e, s.name); });
@@ -293,11 +309,15 @@
     /* 논거 · 매매 기록 */
     d.conv = window.__nnConv ? window.__nnConv.forAsset(tk) : [];
     d.jn = (window.__nnJournal ? window.__nnJournal.forAsset(tk) : []).slice().sort(function(a, b){ return String(b.date || '').localeCompare(String(a.date || '')); });
+    /* 종목 공부 노트 — 그 종목에 붙은 노트는 본문에 티커가 없어도 전부 */
+    d.stk = [];
+    try { d.stk = window.__nnStocks ? window.__nnStocks.notesOf(tk) : []; } catch(x) { d.stk = []; }
     /* 일기 · 다른 노트에 나온 곳 */
     d.diary = []; d.notes = [];
     var k = KN();
     if (k && k.data){
       Object.keys(k.data).forEach(function(type){
+        if (type === 'stock') return;               /* 위 '종목 공부 노트' 칸에 따로 모았다 */
         var arr = k.data[type]; if (!Array.isArray(arr)) return;
         arr.forEach(function(n){
           if (!n || !n.id) return;
@@ -331,7 +351,7 @@
     return d;
   }
 
-  var TAB_LB = { books:'책', lexicon:'용어', media:'미디어', economics:'경제', thesis:'논지' };
+  var TAB_LB = { books:'책', lexicon:'용어', media:'미디어', economics:'경제', thesis:'논지', stock:'종목 노트' };
   function money(v, ccy){
     if (!isFinite(v)) return '—';
     if (ccy === 'KRW') return '₩' + Math.round(v).toLocaleString('ko-KR');
@@ -343,7 +363,8 @@
   function render(){
     var d = data, e = d.e, h = '';
     var tags = [];
-    if (d.hold) tags.push(['보유', 1]);
+    if (d.hold) tags.push(['종목 분석 목록', 0]);
+    if (d.stk.length) tags.push(['공부 노트 ' + d.stk.length, 1]);
     if (d.stocks.length) tags.push(['주식 평가액', 1]);
     if (d.conv.length) tags.push(['논거 ' + d.conv.length, 1]);
     if (d.jn.length) tags.push(['매매 기록 ' + d.jn.length, 0]);
@@ -356,7 +377,8 @@
       + (tags.length ? '<div class="tks-tags">' + tags.map(function(t){ return '<span class="tks-tag' + (t[1] ? ' on' : '') + '">' + esc(t[0]) + '</span>'; }).join('') + '</div>' : '')
       + '</div><button type="button" class="tks-x" aria-label="닫기">✕</button></div>';
     h += '<div class="tks-acts">'
-      + (d.hold ? '<button type="button" class="tks-b pri" data-a="hold">종목 분석 열기</button>' : '')
+      + (d.hold ? '<button type="button" class="tks-b pri" data-a="hold">종목 분석 열기</button><button type="button" class="tks-b" data-a="stknew">공부 노트 쓰기</button>'
+                : '<button type="button" class="tks-b pri" data-a="stkadd">' + (d.stk.length ? '종목 분석 열기' : '종목 분석에 넣기') + '</button>')
       + ((d.hold || d.intel) ? '<button type="button" class="tks-b" data-a="intel">인텔 서랍</button>' : '')
       + (d.conv.length ? '' : '<button type="button" class="tks-b" data-a="newconv">논거 쓰기</button>')
       + '<button type="button" class="tks-b" data-a="newjn">매매 기록 쓰기</button>'
@@ -381,6 +403,15 @@
           return '<div class="tks-row"><div class="tks-l"><div class="tks-a">' + num(s.shares) + '주 · 평단 ' + money(num(s.avgPrice), s.ccy) + '</div></div><div class="tks-r">' + money(num(s.shares) * (num(s.curPrice) || num(s.avgPrice)), s.ccy) + '</div></div>';
         }).join('') + '</div></div>';
       }
+    }
+
+    /* 종목 공부 노트 (KNOWLEDGE › 종목) */
+    if (d.stk.length){
+      h += '<div class="tks-sec"><div class="tks-sh"><b>종목 공부 노트</b><i>KNOWLEDGE › 종목 · ' + d.stk.length + '편 · 최신순</i></div><div class="tks-box">' + d.stk.slice(0, 6).map(function(n){
+        var body = strip(n.content), ttl = sp(n.title) || (body ? (body.length > 40 ? body.slice(0, 40) + '…' : body) : '제목 없는 노트');
+        return '<button type="button" class="tks-row" data-stk="' + esc(n.id) + '"><div class="tks-l"><div class="tks-a">' + esc(ttl) + '</div>'
+          + (body ? '<div class="tks-d">' + esc(body.length > 90 ? body.slice(0, 90) + '…' : body) + '</div>' : '') + '</div><div class="tks-r">' + esc(n.day || '') + '</div></button>';
+      }).join('') + (d.stk.length > 6 ? '<div class="tks-row"><div class="tks-d">그 밖에 ' + (d.stk.length - 6) + '편 — 종목 분석에서 볼 수 있습니다</div></div>' : '') + '</div></div>';
     }
 
     /* 논거 */
@@ -480,6 +511,9 @@
     var tk = curTk, d = data, a = t.getAttribute('data-a'), v;
     if (t.classList.contains('tks-x')){ close(); return; }
     if (a === 'hold' && d.hold){ then(function(){ if (window.__nnGo) window.__nnGo.holding(d.hold.sym); }); return; }
+    if (a === 'stknew'){ then(function(){ if (window.__nnStocks && window.__nnStocks.write) window.__nnStocks.write(tk); }); return; }
+    if (a === 'stkadd'){ then(function(){ if (window.__nnStocks && window.__nnStocks.addTicker) window.__nnStocks.addTicker(tk, d.e.name || ''); }); return; }
+    if ((v = t.getAttribute('data-stk'))){ then(function(){ if (window.__nnStocks && window.__nnStocks.openNote) window.__nnStocks.openNote(v); }); return; }
     if (a === 'intel'){ then(function(){ if (window.openIntelDrawer) window.openIntelDrawer(tk); }); return; }
     if (a === 'newconv'){ then(function(){ if (typeof switchPage === 'function') switchPage('conviction'); setTimeout(function(){ if (window.__nnConvEditor) window.__nnConvEditor(null, { asset:tk }); }, 300); }); return; }
     if (a === 'newjn'){ then(function(){ if (typeof switchPage === 'function') switchPage('journal'); setTimeout(function(){ if (window.__nnJnEditor){ window.__nnJnEditor(null, { asset:tk }); setTimeout(function(){ var i = document.getElementById('jnA'); if (i && !i.value) i.value = tk; }, 60); } }, 300); }); return; }

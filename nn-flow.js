@@ -8,6 +8,11 @@
    숫자를 세는 데 그치지 않는다. 각 단계를 눌러 실제 기록으로 갈 수 있고,
    자산 하나를 고르면 그 자산에 닿은 갈래를 거슬러 올라간다.
 
+   2026-11-30 — '종목 분석'이 KNOWLEDGE › 종목(공부하는 종목 목록 · 보유 여부와 무관)으로 옮겨 갔다.
+     · '보유한다'는 ASSETS › 주식(nn_assets_v1.stocks)만 센다. 종목 분석 목록(HOLDINGS)은
+       ASSETS 에 주식이 하나도 없을 때만 대신 쓴다(예전 화면이 갑자기 비지 않게).
+     · 종목 공부 노트도 '기록한다'에 센다(내용이 있는 것만) · 자산별 역추적에 '공부 노트 n'.
+
    로딩 순서: … → nn-conviction.js → nn-journal.js → nn-flow.js → nn-modules.js
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -27,8 +32,9 @@
         ['economics','media','lexicon','thesis'].forEach(function(t){
           out.notes += (k.data[t] || []).length;
         });
-        /* 2026-11-23 (개선제안 S-3): 일기도 '기록한다'에 센다 — 내용이 있는 것만 */
-        (k.data.daily || []).forEach(function(n){
+        /* 2026-11-23 (개선제안 S-3): 일기도 '기록한다'에 센다 — 내용이 있는 것만
+           2026-11-30: 종목 공부 노트도 (KNOWLEDGE › 종목) */
+        (k.data.daily || []).concat(k.data.stock || []).forEach(function(n){
           if(n && n.id && String(n.content || '').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim()) out.notes++;
         });
       }
@@ -51,10 +57,10 @@
   }
 
   /* ── 실제로 들고 있는 것 모으기 ──
-     HOLDINGS 는 홈·차트에 띄우는 '표시용' 목록이고,
      실제 수량·평단이 든 곳은 ASSETS(nn_assets_v1)의 stocks 다.
-     둘을 티커 기준으로 합쳐야 "나는 왜 이걸 갖고 있는가"가
-     진짜 내 포트폴리오를 대상으로 하게 된다. */
+     HOLDINGS(KNOWLEDGE › 종목 분석 목록)는 2026-11-30 부터 '공부하는 종목' 목록이라
+     안 가진 종목도 들어 있다 — 그래서 ASSETS 에 주식이 하나라도 있으면 HOLDINGS 는 세지 않는다.
+     (ASSETS 를 아직 안 쓰는 경우에만 예전처럼 HOLDINGS 로 대신한다) */
   function heldAssets(){
     var map = {}, order = [];
 
@@ -75,17 +81,19 @@
     }
 
     try{
-      var H = window.HOLDINGS || [];
-      H.forEach(function(h){ put(h.tk, h.nm, 'hold'); });
-    }catch(e){}
-
-    try{
       var S = JSON.parse(localStorage.getItem('nn_assets_v1') || '{}');
       (S.stocks || []).forEach(function(s){
         var n = parseFloat(s.shares);
         put(s.ticker, s.name, 'assets', { shares: isNaN(n) ? 0 : n, ccy: s.ccy || '' });
       });
     }catch(e){}
+
+    if(!order.length){
+      try{
+        var H = window.HOLDINGS || [];
+        H.forEach(function(h){ put(h.tk, h.nm, 'hold'); });
+      }catch(e){}
+    }
 
     return order.map(function(k){ return map[k]; });
   }
@@ -109,7 +117,7 @@
   /* ── 자산별 역추적 ──
      이 자산에 닿은 갈래를 거슬러, 어떤 기록에서 시작했는지 찾는다. */
   function traceAsset(tk){
-    var out = { asset:tk, chain:[], thesis:[], journal:[] };
+    var out = { asset:tk, chain:[], thesis:[], journal:[], notes:[] };
     try{
       var R = window.__nnRel;
       if(R){
@@ -124,6 +132,9 @@
     try{
       if(window.__nnJournal) out.journal = window.__nnJournal.forAsset(tk);
     }catch(e){}
+    try{
+      if(window.__nnStocks) out.notes = window.__nnStocks.notesOf(tk);   /* 종목 공부 노트 (KNOWLEDGE › 종목) */
+    }catch(e){}
     return out;
   }
 
@@ -137,11 +148,12 @@
         chainLen: t.chain.length,
         thesisN: t.thesis.length,
         journalN: t.journal.length,
-        linked: (t.chain.length > 1 || t.thesis.length || t.journal.length)
+        notesN: t.notes.length,
+        linked: !!(t.chain.length > 1 || t.thesis.length || t.journal.length || t.notes.length)
       };
     }).sort(function(a,b){
       if(a.linked !== b.linked) return a.linked ? -1 : 1;
-      return (b.chainLen + b.thesisN + b.journalN) - (a.chainLen + a.thesisN + a.journalN);
+      return (b.chainLen + b.thesisN + b.journalN + b.notesN) - (a.chainLen + a.thesisN + a.journalN + a.notesN);
     });
   }
 
@@ -169,7 +181,7 @@
     { k:'threads', lb:'잇는다',   sub:'THREAD',     unit:'갈래', c:'#7ee8c8', go:null },
     { k:'thesis',  lb:'판단한다', sub:'CONVICTION', unit:'건', c:'#4d8bff', go:'conviction' },
     { k:'journal', lb:'실행한다', sub:'JOURNAL',    unit:'건', c:'#3fc4b0', go:'journal' },
-    { k:'assets',  lb:'보유한다', sub:'HOLDINGS',   unit:'종목', c:'#b28ad4', go:'portfolio' }
+    { k:'assets',  lb:'보유한다', sub:'ASSETS',     unit:'종목', c:'#b28ad4', go:'assets' }
   ];
 
   function render(){
@@ -237,9 +249,9 @@
           +   (srcLb ? '<i class="fl-as-src">' + esc(srcLb) + '</i>' : '') + '</span>'
           + (a.nm ? '<span class="fl-as-nm">' + esc(a.nm) + '</span>' : '')
           + (a.linked
-              ? '<span class="fl-as-tag">' + (a.chainLen > 1 ? a.chainLen + '칸 갈래' : '') 
-                + (a.thesisN ? (a.chainLen>1?' · ':'') + '논거 ' + a.thesisN : '')
-                + (a.journalN ? ' · 일지 ' + a.journalN : '') + '</span>'
+              ? '<span class="fl-as-tag">' + [a.chainLen > 1 ? a.chainLen + '칸 갈래' : '',
+                  a.thesisN ? '논거 ' + a.thesisN : '', a.journalN ? '일지 ' + a.journalN : '',
+                  a.notesN ? '공부 노트 ' + a.notesN : ''].filter(Boolean).join(' · ') + '</span>'
               : '<span class="fl-as-none">아직 이어진 기록 없음</span>')
           + '</button>';
       }).join('') + '</div>';
@@ -251,6 +263,11 @@
       b.onclick = function(){
         var p = b.getAttribute('data-go');
         if(typeof switchPage === 'function') switchPage(p);
+        /* '보유한다' → ASSETS 의 주식 칸 */
+        if(p === 'assets') setTimeout(function(){
+          var sb = document.querySelector('#asNav .as-navbtn[data-sec="stocks"]');
+          if(sb && !sb.classList.contains('active')) sb.click();
+        }, 320);
       };
     });
     el.querySelectorAll('.fl-as').forEach(function(b){
@@ -302,6 +319,15 @@
               + '<span class="fl-tr-c-t">' + esc(x.title) + '</span></button>';
           }).join('') + '</div>';
     }
+    if(t.notes && t.notes.length){
+      h += '<div class="fl-tr-sub">종목 공부 노트 ' + t.notes.length + '편</div><div class="fl-tr-cards">'
+        + t.notes.slice(0,4).map(function(x){
+            var ttl = String(x.title || '').trim() || '제목 없는 노트';
+            return '<button type="button" class="fl-tr-c" data-stk="' + esc(x.id) + '">'
+              + '<span class="fl-tr-c-st" style="color:#ff8a7a">노트</span>'
+              + '<span class="fl-tr-c-t">' + esc(x.day || '') + ' · ' + esc(ttl) + '</span></button>';
+          }).join('') + '</div>';
+    }
     if(t.journal.length){
       h += '<div class="fl-tr-sub">투자 일지 ' + t.journal.length + '건</div><div class="fl-tr-cards">'
         + t.journal.slice(0,4).map(function(x){
@@ -332,6 +358,11 @@
       b.onclick = function(){
         if(typeof switchPage === 'function') switchPage('journal');
         setTimeout(function(){ if(window.__nnJnOpen) window.__nnJnOpen(b.getAttribute('data-jn')); }, 260);
+      };
+    });
+    box.querySelectorAll('[data-stk]').forEach(function(b){
+      b.onclick = function(){
+        if(window.__nnStocks && window.__nnStocks.openNote) window.__nnStocks.openNote(b.getAttribute('data-stk'));
       };
     });
   }

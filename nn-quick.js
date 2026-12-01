@@ -27,9 +27,10 @@
     media:    { lb:'MEDIA',   c:'#7fbef5' },
     economics:{ lb:'ECON',    c:'#7fd58c' },
     daily:    { lb:'일기',    c:'#c2a0e8' },
+    stock:    { lb:'종목',    c:'#ff8a7a' },     /* 종목 공부 노트 (2026-11-30 · nn-stocks.js) */
     thesis:   { lb:'THESIS',  c:'#e0709c' }
   };
-  var LONGFORM = { books:1, economics:1, daily:1, thesis:1 };   /* "이어 쓰기"에 올릴 종류 */
+  var LONGFORM = { books:1, economics:1, daily:1, stock:1, thesis:1 };   /* "이어 쓰기"에 올릴 종류 */
 
   function KN(){ return window.KnowledgeNotes; }
   function load(){
@@ -90,6 +91,8 @@
       setTimeout(function(){ try { if (window.ThesisApp && window.ThesisApp.open) window.ThesisApp.open(note.id); } catch(e) {} }, 160);
       return;
     }
+    /* 종목 노트는 그 종목을 고른 채로 — 차트 · 재무도 같은 종목으로 바뀐다 */
+    if (type === 'stock' && window.__nnStocks && window.__nnStocks.openNote){ window.__nnStocks.openNote(note.id); return; }
     if (type === 'daily' && note.day && window.__nnDaily && window.__nnDaily.open){
       sw('daily');
       setTimeout(function(){ try { window.__nnDaily.open(note.day); } catch(e) {} }, 200);
@@ -120,9 +123,9 @@
       (function(type, nt){
         out.push({
           type: type, id: nt.id, at: e.at,
-          title: (String(nt.title || '').trim() || '제목 없음'),
+          title: (String(nt.title || '').trim() || (type === 'stock' ? String(nt.tk || '') + ' 공부 노트' : '제목 없음')),
           lb: m.lb, c: m.c,
-          sub: (type === 'daily' && nt.day ? nt.day + ' · ' : '') + ago(e.at),
+          sub: (type === 'daily' && nt.day ? nt.day + ' · ' : '') + (type === 'stock' && nt.tk ? String(nt.tk) + ' · ' : '') + ago(e.at),
           open: function(){ openNote(type, nt); }
         });
       })(e.t, note);

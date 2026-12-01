@@ -23,7 +23,8 @@
 
    ② 단어 보드 (개선제안 V-4)
       · 세 칸이 내용 길이에 맞게 (예전에는 가장 긴 칸에 맞춰 흰 면이 길게 늘어났다)
-      · LOOK UP 칸에 글자를 치면 내 사전 카드가 바로 걸러진다 — 이미 저장한 말을 또 찾지 않게
+      · 내 단어 찾기(정렬 줄 오른쪽 · 단축키 /) — 단어 · 뜻 · 초성. 맞는 카드만 남긴다 (2026-11-30)
+        LOOK UP 칸은 이제 거르지 않고 '이미 내 사전에 있어요'만 알려 준다 — 이미 저장한 말을 또 찾지 않게
       · 정렬(기본 · 최근 · 가나다 · 복습 차례) · 보기(카드 · 목록) — 이 기기에 기억 (nn_lex_view_v1)
         정렬은 화면에서만 바꾼다. 저장된 순서(끌어서 옮긴 순서)는 그대로다.
 
@@ -315,11 +316,34 @@
   '#lexicon-editor-layout:not(.editing) .nnsb-side{display:none!important}',
   '}',
   '#lexicon-editor-layout:not(.editing) #lexicon-sidebar-list > .note-group > .note-group-body{min-height:0!important}',
-  '#lxBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 12px;font:600 12px \'Pretendard\',sans-serif;color:rgba(240,237,230,.55)}',
+  /* 정렬 줄의 왼쪽 끝 = LOOK UP 칸 안쪽 글자 줄(테두리 1 + 안쪽 여백 20 · 휴대폰 1 + 13) — 2026-11-30 '정렬'이 왼쪽으로 튀어나와 보이던 것 */
+  '#lxBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:0 21px;font:600 12px \'Pretendard\',sans-serif;color:rgba(240,237,230,.55)}',
+  '#lxBar .lx-opts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}',
   '#lxBar .lx-g{display:inline-flex;align-items:center;gap:4px}',
+  /* 내 단어 찾기 */
+  '#lxBar .lx-find{margin-left:auto;display:flex;align-items:center;gap:7px;flex:0 1 340px;min-width:210px;height:32px;box-sizing:border-box;padding:0 5px 0 11px;border-radius:9px;',
+  '  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);transition:border-color .15s,background-color .15s;cursor:text}',
+  '#lxBar .lx-find:focus-within{border-color:rgba(232,196,126,.65);background:rgba(255,255,255,.085)}',
+  '#lxBar .lx-find svg{flex:none;width:15px;height:15px;color:rgba(240,237,230,.5)}',
+  '#lxBar .lx-find input{flex:1;min-width:0;height:100%;background:transparent;border:0;outline:0;color:#f5f2ec;font:500 12.5px \'Pretendard\',sans-serif;letter-spacing:0}',
+  '#lxBar .lx-find input::placeholder{color:rgba(240,237,230,.4)}',
+  '#lxBar .lx-find input::-webkit-search-cancel-button{display:none}',
+  '#lxBar .lx-find .lx-qx{flex:none;cursor:pointer;border:0;background:transparent;padding:3px 7px;border-radius:6px;color:rgba(240,237,230,.6);font:700 12px \'Pretendard\',sans-serif}',
+  '#lxBar .lx-find .lx-qx:hover{background:rgba(255,255,255,.1);color:#fff}',
+  '#lxBar .lx-find .lx-qx[hidden]{display:none}',
+  '#lxBar .lx-find kbd{flex:none;font:600 10.5px \'Pretendard\',sans-serif;padding:1px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.2);color:rgba(240,237,230,.45)}',
+  '#lxBar .lx-find:focus-within kbd,#lxBar .lx-find.has kbd{display:none}',
+  '#lxBar .lx-n b{color:#e8c47e;font-weight:800}',
+  /* 찾는 동안: 새 단어 추가 단추 · 빈 칸 안내는 숨기고, 맞는 단어가 없는 칸에는 한 줄 안내 */
+  '#lexicon-sidebar-list.lx-srch .kanban-add-btn,#lexicon-sidebar-list.lx-srch .note-group-empty{display:none!important}',
+  '#lexicon-sidebar-list.lx-srch .note-group.lx-none > .note-group-body::before{content:\'이 칸에는 찾는 단어가 없어요\';display:block;padding:14px 4px;font:500 12px/1.5 \'Pretendard\',sans-serif;color:rgba(20,18,15,.38)}',
+  'html.nn-bgmode-hero:not(.nn-bgscroll-dark) #lxBar .lx-find{background:rgba(20,18,15,.04);border-color:rgba(20,18,15,.22)}',
+  'html.nn-bgmode-hero:not(.nn-bgscroll-dark) #lxBar .lx-find input{color:#2b2925}',
+  'html.nn-bgmode-hero:not(.nn-bgscroll-dark) #lxBar .lx-find input::placeholder{color:rgba(43,41,37,.45)}',
+  '@media (max-width:760px){#lxBar{padding:0 14px}#lxBar .lx-find{order:-1;flex:1 1 100%;margin-left:0}}',
   '#lxBar button{cursor:pointer;font:600 12px \'Pretendard\',sans-serif;padding:5px 10px;border-radius:7px;color:rgba(240,237,230,.72);background:transparent;border:1px solid rgba(255,255,255,.14)}',
   '#lxBar button.on{color:#14120f;background:#e0dcd2;border-color:#e0dcd2}',
-  '#lxBar .lx-n{margin-left:auto;color:rgba(240,237,230,.5)}',
+  '#lxBar .lx-n{color:rgba(240,237,230,.5);white-space:nowrap}',
   '#lkMine{margin:8px 2px 0;font:600 12.5px \'Pretendard\',sans-serif;color:rgba(240,237,230,.72);cursor:pointer}',
   '#lkMine b{color:#e8c47e}',
   '#lkMine[hidden]{display:none}',
@@ -331,6 +355,9 @@
   '#lxFlt .lx-flt-x{margin-left:auto;cursor:pointer;font:700 12px \'Pretendard\',sans-serif;padding:5px 12px;border-radius:999px;',
   '  border:1px solid rgba(232,196,126,.6);background:transparent;color:#e8c47e;white-space:nowrap}',
   '#lxFlt .lx-flt-x:hover{background:rgba(232,196,126,.18);color:#fff}',
+  '#lxFlt .lx-flt-lk{margin-left:auto;cursor:pointer;font:700 12px \'Pretendard\',sans-serif;padding:5px 12px;border-radius:999px;border:1px solid #e8c47e;background:#e8c47e;color:#14120f;white-space:nowrap}',
+  '#lxFlt .lx-flt-lk:hover{background:#f3d79e}',
+  '#lxFlt .lx-flt-lk + .lx-flt-x{margin-left:0}',
   '#lxFlt[hidden]{display:none}',
   'html.nn-bgmode-hero:not(.nn-bgscroll-dark) #lxFlt{background:rgba(201,169,110,.14);border-color:rgba(160,120,50,.45);color:#3d3a33}',
   'html.nn-bgmode-hero:not(.nn-bgscroll-dark) #lxFlt b,html.nn-bgmode-hero:not(.nn-bgscroll-dark) #lxFlt .lx-flt-x{color:#8a6420}',
@@ -538,19 +565,32 @@
     var bar = document.getElementById('lxBar');
     if (!bar){
       bar = document.createElement('div'); bar.id = 'lxBar';
+      /* 정렬 · 보기(다시 그림) | 내 단어 찾기(한 번 만들고 그대로 — 치는 중에 다시 그리면 글자 · 커서가 날아간다) | 단어 수 */
+      bar.innerHTML = '<span class="lx-opts"></span>'
+        + '<label class="lx-find" title="내 단어장에서 찾기 — 단어 · 뜻 · 초성(예: ㅇㅅㅅㄷ). 단축키 /">'
+        + '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+        + '<input id="lxQ" type="search" autocomplete="off" spellcheck="false" placeholder="내 단어 찾기 — 단어 · 뜻 · 초성" aria-label="내 단어장에서 찾기">'
+        + '<kbd aria-hidden="true">/</kbd><button type="button" class="lx-qx" hidden aria-label="찾기 지우기">✕</button></label>'
+        + '<span class="lx-n" aria-live="polite"></span>';
       layout.parentNode.insertBefore(bar, layout);
       bar.addEventListener('click', function(e){
+        if (e.target.closest && e.target.closest('.lx-qx')){ setFind(''); var q0 = document.getElementById('lxQ'); if (q0) q0.focus(); return; }
         var b = e.target.closest ? e.target.closest('button[data-k]') : null; if (!b) return;
         var o = {}; o[b.getAttribute('data-k')] = b.getAttribute('data-v'); setView(o);
+      });
+      var qi = bar.querySelector('#lxQ'), tmr = 0;
+      qi.addEventListener('input', function(){ clearTimeout(tmr); tmr = setTimeout(searchMine, 90); });
+      qi.addEventListener('keydown', function(e){
+        if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if (qi.value) setFind(''); else qi.blur(); }
+        else if (e.key === 'Enter'){ e.preventDefault(); clearTimeout(tmr); searchMine(); var c = firstShown(); if (c) showCard(c); }
       });
     }
     var v = view();
     var opt = function(k, val, txt){ return '<button type="button" data-k="' + k + '" data-v="' + val + '" class="' + (v[k] === val ? 'on' : '') + '">' + txt + '</button>'; };
-    var k = KN(), n = ((k && k.data && k.data.lexicon) || []).filter(valid).length;
     var html = '<span class="lx-g">정렬 ' + opt('sort', 'base', '기본') + opt('sort', 'new', '최근') + opt('sort', 'abc', '가나다') + opt('sort', 'due', '복습 차례') + '</span>'
-      + '<span class="lx-g">보기 ' + opt('view', 'card', '카드') + opt('view', 'list', '목록') + '</span>'
-      + '<span class="lx-n">단어 ' + n + '개</span>';
-    if (bar.__h !== html){ bar.innerHTML = html; bar.__h = html; }
+      + '<span class="lx-g">보기 ' + opt('view', 'card', '카드') + opt('view', 'list', '목록') + '</span>';
+    var os = bar.querySelector('.lx-opts');
+    if (os && os.__h !== html){ os.innerHTML = html; os.__h = html; }
     return bar;
   }
   function applyBoard(){
@@ -590,7 +630,7 @@
       sorted.forEach(function(c){ par.insertBefore(c, anchor); });
     });
     markToday(list, byId, t);
-    filterMine();
+    searchMine();
   }
   /* 오늘 넣은 단어에 작은 'today' (2026-11-26 · 회장님: "오늘 새로 넣은 단어에 today 라고 작게 붙여 주면 귀여울 것 같다")
      넣은 날 = 카드를 만들 때 적힌 date('2026.11.26 09:12' — 단어장은 고쳐도 date 가 바뀌지 않는다), 없으면 id 의 13자리 시각.
@@ -616,66 +656,143 @@
     });
   }
 
-  /* LOOK UP 칸에 친 글자로 내 사전 카드를 거른다 */
-  /* 2026-11-26 고침 (회장님: "목록 보기는 단어가 다 보이는데 카드 보기로 바꾸면 단어가 안 보인다")
-     원인: LOOK UP 칸에 남아 있는 검색어(예: 방금 찾은 '와신상담')로 단어장을 거르는데,
-       ① 목록 보기는 카드에 display:flex!important(아이디 선택자)가 걸려 있어 거르기가 먹히지 않았고(그래서 다 보임)
-       ② 카드 보기에서만 걸러졌다 — 찾은 말이 단어장에 없으면 단어가 하나도 안 남는데 아무 안내도 없었다.
-     → 두 보기 모두 똑같이 거르고, 맞는 단어가 하나도 없으면 거르지 않는다(전부 보임).
-       거르는 동안에는 단어장 위에 '‘…’ 이 들어간 단어만 보는 중 · N개 중 M개 [✕ 모두 보기]' 를 띄운다. */
-  function filterMine(){
-    var inp = document.getElementById('lkQ'), list = document.getElementById('lexicon-sidebar-list');
-    if (!list) return;
-    var q = inp ? String(inp.value || '').trim().toLowerCase() : '';
-    var hits = 0, first = null, cards = list.querySelectorAll('.lex-card'), okList = [], exList = [];
-    cards.forEach(function(c){
-      if (!q){ okList.push(false); exList.push(false); return; }
-      var tm0 = c.querySelector('.lex-term'), df0 = c.querySelector('.lex-def');   /* 단어 · 뜻만 (today 표시 · 단추 글자는 빼고) */
-      var tx = ((tm0 ? tm0.textContent : '') + ' ' + (df0 ? df0.textContent : '')).toLowerCase();
-      var ok = tx.indexOf(q) >= 0;
-      okList.push(ok);
-      exList.push(!!(ok && tm0 && String(tm0.textContent || '').trim().toLowerCase() === q));
-      if (ok){ hits++; if (!first) first = c; }
-    });
-    var filtering = !!q && hits > 0 && hits < cards.length;
-    cards.forEach(function(c, i){
-      c.classList.toggle('lx-hide', filtering && !okList[i]);
-      c.classList.toggle('lx-hit', !!q && exList[i]);
-    });
-    paintFilter(filtering ? q : '', hits, cards.length, inp ? String(inp.value || '').trim() : '');
-    var form = document.getElementById('lkForm'), mine = document.getElementById('lkMine');
-    if (form && !mine){
-      mine = document.createElement('div'); mine.id = 'lkMine'; mine.hidden = true;
-      form.parentNode.insertBefore(mine, form.nextSibling);
-      mine.addEventListener('click', function(){
-        var c = document.querySelector('#lexicon-sidebar-list .lex-card:not(.lx-hide)');
-        if (c) { try { c.scrollIntoView({ behavior:'smooth', block:'center' }); } catch(e) { c.scrollIntoView(); } }
-      });
-    }
-    if (mine){
-      if (q && hits){ mine.hidden = false; mine.innerHTML = '내 사전에서 <b>' + hits + '개</b> 찾음 — 아래 단어장에 ' + (filtering ? '그것만 걸러 두었습니다' : '표시해 두었습니다') + ' ↓'; }
-      else { mine.hidden = true; mine.innerHTML = ''; }
-    }
+  /* ── 내 단어 찾기 (2026-11-30 · 회장님: "추가한 단어들이 많아질 때를 대비해서 내 단어들을 검색해서 손쉽게 찾을 수 있는 기능") ──
+     정렬 · 보기 줄 오른쪽 찾기 칸(#lxQ · 단축키 /). 단어 · 뜻에서 찾는다 — 띄어쓰기 · 대소문자 · 하이픈 · 문장부호는 무시하고,
+     여러 낱말을 치면 모두 들어간 것만. 한글 초성만 치면(ㅇㅅㅅㄷ) 단어의 초성으로 찾는다.
+     맞는 카드만 남기고(카드 · 목록 두 보기 모두), 접어 둔 칸에 맞는 단어가 있으면 찾는 동안만 펼친다. Esc = 지우기 · Enter = 첫 카드로.
+     ⚠ 2026-11-30 부터 LOOK UP 칸은 단어장을 거르지 않는다(예전 V-4 · 11-26 방식 — 찾은 말이 단어장에 없으면 카드가 사라진 듯 보였다).
+       대신 LOOK UP 칸 아래 '이미 내 사전에 있어요' 알림(#lkMine) — 누르면 이 찾기 칸으로 넘어와 그 카드만 보인다. */
+  var CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function choOf(s){
+    var o = '';
+    for (var i = 0; i < s.length; i++){ var c = s.charCodeAt(i); o += (c >= 0xAC00 && c <= 0xD7A3) ? CHO.charAt(Math.floor((c - 0xAC00) / 588)) : s.charAt(i); }
+    return o;
   }
-  /* 거르는 중이라는 띠 — 단어장 바로 위(정렬 · 보기 줄 아래). [✕ 모두 보기] = LOOK UP 칸을 비운다(✕ 단추와 같다) */
-  function paintFilter(q, hits, total, raw){
+  function normS(s){ return String(s || '').toLowerCase().replace(/[\s\-‐-―·•.,'"‘’“”()\[\]{}\/\\:;!?~_]/g, ''); }
+  function matcher(q){
+    var toks = String(q || '').trim().split(/\s+/).map(normS).filter(Boolean);
+    if (!toks.length) return null;
+    return function(term, def){
+      var a = normS(term), b = normS(def), ca = null;
+      return toks.every(function(t){
+        if (a.indexOf(t) >= 0 || b.indexOf(t) >= 0) return true;
+        if (/^[ㄱ-ㅎ]+$/.test(t)){ if (ca == null) ca = normS(choOf(String(term || ''))); return ca.indexOf(t) >= 0; }
+        return false;
+      });
+    };
+  }
+  function cardText(c){
+    var tm = c.querySelector('.lex-term'), df = c.querySelector('.lex-def');   /* 단어 · 뜻만 (today 표시 · 단추 글자는 빼고) */
+    return [tm ? tm.textContent : '', df ? df.textContent : ''];
+  }
+  function firstShown(){ return document.querySelector('#lexicon-sidebar-list .lex-card:not(.lx-hide)'); }
+  function showCard(c){
+    try { c.scrollIntoView({ behavior:'smooth', block:'center' }); } catch(e) { c.scrollIntoView(); }
+    c.classList.add('lk-flash'); setTimeout(function(){ c.classList.remove('lk-flash'); }, 1400);
+  }
+  function setFind(q){
+    var i = document.getElementById('lxQ');
+    if (!i) return;
+    i.value = q; searchMine();
+  }
+  function searchMine(){
+    var list = document.getElementById('lexicon-sidebar-list');
+    if (!list) return;
+    var inp = document.getElementById('lxQ'), raw = inp ? String(inp.value || '').trim() : '', m = matcher(raw);
+    var cards = list.querySelectorAll('.lex-card'), hits = 0;
+    cards.forEach(function(c){
+      var ok = true;
+      if (m){ var t = cardText(c); ok = m(t[0], t[1]); if (ok) hits++; }
+      c.classList.toggle('lx-hide', !ok);
+    });
+    list.classList.toggle('lx-srch', !!m);
+    list.querySelectorAll('.note-group').forEach(function(g){
+      var any = !!g.querySelector('.lex-card:not(.lx-hide)');
+      g.classList.toggle('lx-none', !!m && !any);
+      if (m && any && g.classList.contains('collapsed')){ g.classList.remove('collapsed'); g.classList.add('lx-unc'); }   /* 찾는 동안만 펼침 */
+      else if ((!m || !any) && g.classList.contains('lx-unc')){ g.classList.remove('lx-unc'); g.classList.add('collapsed'); }
+    });
+    var bar = document.getElementById('lxBar');
+    if (bar){
+      var n = bar.querySelector('.lx-n'), fd = bar.querySelector('.lx-find'), qx = bar.querySelector('.lx-qx');
+      var total = 0, k = KN(); total = ((k && k.data && k.data.lexicon) || []).filter(valid).length;
+      var nh = m ? '찾음 <b>' + hits + '</b> / ' + cards.length : '단어 ' + total + '개';
+      if (n && n.__h !== nh){ n.innerHTML = nh; n.__h = nh; }
+      if (fd) fd.classList.toggle('has', !!raw);
+      if (qx) qx.hidden = !raw;
+    }
+    paintFilter(m && !hits ? raw : '');
+    hintLookup();
+  }
+  /* 찾는 단어가 하나도 없을 때만 띠 — [LOOK UP 에서 찾기] 는 그 글자를 LOOK UP 칸에 넣어 사전에서 찾는다 */
+  function paintFilter(raw){
     var bar = document.getElementById('lxBar');
     var f = document.getElementById('lxFlt');
-    if (!q){ if (f){ f.hidden = true; f.innerHTML = ''; } return; }
+    if (!raw){ if (f){ f.hidden = true; f.innerHTML = ''; } return; }
     if (!bar) return;
     if (!f){
       f = document.createElement('div'); f.id = 'lxFlt'; f.setAttribute('role', 'status');
       bar.parentNode.insertBefore(f, bar.nextSibling);
       f.addEventListener('click', function(e){
-        if (!e.target.closest || !e.target.closest('.lx-flt-x')) return;
-        var i = document.getElementById('lkQ');
-        if (i){ i.value = ''; try { i.dispatchEvent(new Event('input', { bubbles: true })); } catch(x) {} }
-        filterMine();
+        if (!e.target.closest) return;
+        if (e.target.closest('.lx-flt-x')){ setFind(''); return; }
+        if (e.target.closest('.lx-flt-lk')){
+          var q = document.getElementById('lxQ'), lk = document.getElementById('lkQ'), v = q ? q.value.trim() : '';
+          if (lk && v){
+            lk.value = v; try { lk.dispatchEvent(new Event('input', { bubbles: true })); } catch(x) {}
+            var fm = document.getElementById('lkForm');
+            try { lk.scrollIntoView({ behavior:'smooth', block:'center' }); } catch(x) {}
+            lk.focus();
+            if (fm){ try { if (fm.requestSubmit) fm.requestSubmit(); else fm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); } catch(x) {} }
+          }
+        }
       });
     }
     f.hidden = false;
-    f.innerHTML = '<span>LOOK UP 칸의 <b>‘' + esc(raw) + '’</b> 이(가) 들어간 단어만 보는 중 · 전체 ' + total + '개 중 <b>' + hits + '개</b></span>'
-      + '<button type="button" class="lx-flt-x">✕ 모두 보기</button>';
+    f.innerHTML = '<span>내 단어장에 <b>‘' + esc(raw) + '’</b> 이(가) 들어간 단어가 없어요</span>'
+      + '<button type="button" class="lx-flt-lk">LOOK UP 에서 찾기</button><button type="button" class="lx-flt-x">✕ 지우기</button>';
+  }
+  /* LOOK UP 칸에 친 말이 이미 내 사전에 있으면 알려 준다(거르지는 않는다) — 같은 말 카드에는 노란 테두리 */
+  function hintLookup(){
+    var inp = document.getElementById('lkQ'), list = document.getElementById('lexicon-sidebar-list');
+    var raw = inp ? String(inp.value || '').trim() : '', m = matcher(raw), q = normS(raw);
+    var hits = 0, exact = null, exactT = '';
+    if (list) list.querySelectorAll('.lex-card').forEach(function(c){
+      var t = cardText(c), ex = !!q && normS(t[0]) === q;
+      c.classList.toggle('lx-hit', ex);
+      if (ex && !exact){ exact = c; exactT = String(t[0]).trim(); }
+      if (m && m(t[0], t[1])) hits++;
+    });
+    var form = document.getElementById('lkForm'), mine = document.getElementById('lkMine');
+    if (form && !mine){
+      mine = document.createElement('div'); mine.id = 'lkMine'; mine.hidden = true; mine.setAttribute('role', 'button'); mine.tabIndex = 0;
+      form.parentNode.insertBefore(mine, form.nextSibling);
+      var go = function(){
+        var lk = document.getElementById('lkQ'), v = lk ? lk.value.trim() : '';
+        if (!v) return;
+        var ex = document.querySelector('#lexicon-sidebar-list .lex-card.lx-hit');
+        setFind(ex ? String((ex.querySelector('.lex-term') || {}).textContent || v).trim() : v);
+        var c = ex && !ex.classList.contains('lx-hide') ? ex : firstShown();
+        if (c) showCard(c);
+      };
+      mine.addEventListener('click', go);
+      mine.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
+    }
+    if (mine){
+      if (exact){ mine.hidden = false; mine.innerHTML = '이미 내 사전에 있어요 — <b>‘' + esc(exactT) + '’</b> 카드 보기 ↓'; }
+      else if (hits){ mine.hidden = false; mine.innerHTML = '내 사전에 ‘' + esc(raw) + '’ 이(가) 들어간 단어 <b>' + hits + '개</b> — 아래에서 보기 ↓'; }
+      else { mine.hidden = true; mine.innerHTML = ''; }
+    }
+  }
+  /* 단축키 / — 단어장 화면에서 글을 쓰는 중이 아닐 때 찾기 칸으로 */
+  function onSlash(e){
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    var a = document.activeElement, tag = a && a.tagName;
+    if (a && (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || a.isContentEditable)) return;
+    var pane = document.getElementById('page-lexicon'), q = document.getElementById('lxQ');
+    if (!pane || !q || !q.offsetParent) return;
+    var r = pane.getBoundingClientRect(); if (r.height < 10) return;
+    e.preventDefault(); q.focus(); try { q.select(); } catch(x) {}
   }
 
   /* ── 엮기 ── */
@@ -696,15 +813,16 @@
     if (hook()){
       try { if (document.getElementById('lexicon-sidebar-list')) KN().renderSidebar('lexicon'); } catch(e) {}
     } else setTimeout(boot, 300);
-    document.addEventListener('input', function(e){ if (e.target && e.target.id === 'lkQ') filterMine(); }, true);
-    document.addEventListener('click', function(e){ if (e.target && e.target.closest && e.target.closest('#lkX')) setTimeout(filterMine, 0); }, true);
+    document.addEventListener('input', function(e){ if (e.target && e.target.id === 'lkQ') hintLookup(); }, true);
+    document.addEventListener('click', function(e){ if (e.target && e.target.closest && e.target.closest('#lkX')) setTimeout(hintLookup, 0); }, true);
+    document.addEventListener('keydown', onSlash);
     window.addEventListener('nn:vault-reloaded', function(){ try { refresh(); } catch(e) {} });
     watchFit(); fitSoon();
   }
 
   window.__nnSrs = { dueCount: dueAll, counts: counts, queue: queue, rate: rate, plan: plan, planAll: planAll, mem: mem, refresh: refresh, applyBoard: applyBoard,
                      params: params, setParams: setParams, defaults: W_DEF.slice(), log: readLog, logStats: logStats, mergeLog: mergeLog,
-                     exportCsv: exportCsv, downloadCsv: downloadCsv, fitQuiz: fitQuiz };
+                     exportCsv: exportCsv, downloadCsv: downloadCsv, fitQuiz: fitQuiz, find: setFind, matcher: matcher, choOf: choOf };
   /* index.html 의 동기화가 다른 기기와 어긋났을 때 부른다 (misc 그룹 — 복습 기록 합치기) */
   window.__nnSrsMergeLog = mergeLog;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 0); });

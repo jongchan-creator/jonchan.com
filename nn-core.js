@@ -700,6 +700,8 @@ function loadHolding(sym){
     feedMode:'symbol', symbol:sym, colorTheme:'dark', isTransparent:true,
     displayMode:'regular', width:'100%', height:'100%'
   });
+  /* 종목이 바뀌었다고 알린다 — KNOWLEDGE › 종목(nn-stocks.js)이 그 종목의 공부 노트로 바꾼다 (2026-11-30) */
+  try{ window.dispatchEvent(new CustomEvent('nn:holding', { detail:{ sym:sym } })); }catch(e){}
 }
 
 var __holdInit=false;
@@ -776,6 +778,8 @@ function holdRenderSidebar(){
       b.addEventListener('dragend', function(){ b.classList.remove('dragging'); holdSaveOrder(); setTimeout(function(){ wasDragged=false; }, 60); });
     })(btns[i]);
   }
+  /* 목록을 다시 그렸다고 알린다 — 보유 · 노트 수 표시를 nn-stocks.js 가 얹는다 */
+  try{ window.dispatchEvent(new CustomEvent('nn:hold-side')); }catch(e){}
 }
 window.holdDelete=function(sym){
   if(HOLDINGS.length<=1){ __nnTell('최소 1개 종목은 남겨 두어야 합니다', true); return; }
@@ -863,8 +867,19 @@ function initHoldings(){
   }
   loadHolding(__holdCur || HOLDINGS[0].sym);
 }
-/* ASSETS 안으로 들어간 '보유 종목' 칸이 바깥에서 불러 쓴다 (nn-wealth.js) */
-try{ window.initHoldings = initHoldings; }catch(e){}
+/* 바깥(KNOWLEDGE › 종목 · nn-stocks.js)에서 불러 쓴다 — 2026-11-30
+   ⚠ 이 파일은 통째로 (function(){ … })() 안이라 위 함수들은 전역이 아니다.
+     밖에서 감싸도(window.loadHolding = …) 안쪽 호출은 원래 함수로 가므로, 바뀔 때마다 알림을 쏜다.
+       nn:holding   — 고른 종목이 바뀌었다 (detail.sym)
+       nn:hold-side — 종목 목록을 다시 그렸다
+     window.__holdCur 는 읽기 전용 — 예전엔 없는 값을 읽어 '종목 한 장' 단추가 늘 첫 종목을 열었다 */
+try{
+  window.initHoldings = initHoldings;
+  window.loadHolding = loadHolding;
+  window.holdRenderSidebar = holdRenderSidebar;
+  window.holdSaveAll = holdSaveAll;
+  Object.defineProperty(window, '__holdCur', { configurable:true, get:function(){ return __holdCur; } });
+}catch(e){}
 
 var MEGACAPS=[
   {s:'NVDA',n:'엔비디아',p:222.82,rk:1,pr:1,mc:5230,dom:'nvidia.com',ctry:'US'},
@@ -2580,7 +2595,7 @@ window.KnowledgeNotes = {
       if (id && !(self.data[t] || []).some(function(n){ return n && n.id === id; })) { self.activeIds[t] = null; gone.push(t); }
     });
     var paint = function(){
-      var types = ['books','lexicon','economics','media','daily'];
+      var types = ['books','lexicon','economics','media','daily','stock'];
       try{ (window.__nnCustomTabs ? window.__nnCustomTabs() : []).forEach(function(t){ if (t && t.id) types.push(t.id); }); }catch(e){}
       types.forEach(function(t){
         try{ if (document.getElementById(t + '-sidebar-list')) self.renderSidebar(t); }catch(e){}
@@ -2778,7 +2793,7 @@ window.KnowledgeNotes = {
     if (String(id).indexOf('p_seed_') === 0) this._seedGone(id, true);
     if (this.activeIds[type] === id) this.activeIds[type] = null;
     this.save(); this.renderSidebar(type); this.renderEditor(type);
-    var lb={books:'책',media:'미디어',lexicon:'용어'}[type]||'페이지';
+    var lb={books:'책',media:'미디어',lexicon:'용어',stock:'종목 노트'}[type]||'페이지';
     var ttl=((removed&&removed.title)||'').trim()||'제목 없음';
     if(window.__nnToast){
       window.__nnToast('🗑 '+lb+' "'+ttl+'" 삭제됨',{kind:'del',undo:function(){
@@ -3707,7 +3722,7 @@ window.KnowledgeNotes = {
     var activeId = this.activeIds[type]; var note = this.data[type].find(function(n) { return n.id === activeId; });
     if(type==='books' && note){ if(this._syncBookFields(note, note.groupId)) this.save(); }
     (function(){
-      var KL={books:'BOOKS · 독서 기록', lexicon:'LEXICON · 용어', media:'MEDIA · 미디어', economics:'ECONOMICS · 경제 지식', thesis:'THESIS · 생각의 기록'};
+      var KL={books:'BOOKS · 독서 기록', lexicon:'LEXICON · 용어', media:'MEDIA · 미디어', economics:'ECONOMICS · 경제 지식', thesis:'THESIS · 생각의 기록', stock:'STOCKS · 종목 공부 노트'};
       if(note){
         shareBtn.onclick = function(){ if(window.__nnShareOpen) window.__nnShareOpen(note, KL[type]||''); };
         if(window.__nnIsShared && window.__nnIsShared(note.id)){
@@ -4252,8 +4267,9 @@ window.addEventListener('storage', function(e){
         }catch(e){}
       }, 300);
     },
-    /* 보유 종목 하나를 종목 분석 화면에서 연다 */
+    /* 종목 하나를 종목 분석 화면(KNOWLEDGE › 종목)에서 연다 */
     holding: function(sym){
+      if(window.__nnStocks && window.__nnStocks.open){ window.__nnStocks.open(sym); return; }
       if(typeof switchPage==='function') switchPage('portfolio');
       setTimeout(function(){
         try{
@@ -4266,7 +4282,7 @@ window.addEventListener('storage', function(e){
 
   var TABS=[
     {t:'홈', sub:'HOME', page:'home'},
-    {t:'노트', sub:'NOTES · 책 · 용어 · 미디어 · 경제 · 일기', page:'notes'},
+    {t:'노트', sub:'NOTES · 책 · 용어 · 미디어 · 경제 · 일기 · 종목', page:'notes'},
     {t:'일기', sub:'DAILY · 투자 일기 · diary', page:'daily'},
     {t:'매크로', sub:'MACRO · 실시간 시장', page:'macro'},
     {t:'리서치', sub:'RESEARCH', page:'research'},
@@ -4275,7 +4291,7 @@ window.addEventListener('storage', function(e){
     {t:'미디어', sub:'MEDIA', page:'media'},
     {t:'렉시콘', sub:'LEXICON · 용어 사전 · 단어', page:'lexicon'},
     {t:'이코노믹스', sub:'ECONOMICS', page:'economics'},
-    {t:'보유 종목', sub:'ASSETS · HOLDINGS · 종목별 심층', page:'portfolio'},
+    {t:'종목 분석', sub:'NOTES · STOCKS · 종목 공부 노트 · 차트 · 재무 · 보유 종목', page:'stock'},
     {t:'논지', sub:'THESIS · 생각의 기록', page:'thesis'},
     {t:'투자 논거', sub:'CONVICTION · 나는 왜 이걸 사는가', page:'conviction'},
     {t:'투자 일지', sub:'JOURNAL · 왜 그렇게 했는가', page:'journal'},
@@ -4283,7 +4299,8 @@ window.addEventListener('storage', function(e){
     {t:'어바웃', sub:'ABOUT', page:'about'}
   ];
   var NOTE_META={books:{lb:'BOOKS',c:'#e8c47e'},media:{lb:'MEDIA',c:'#7fbef5'},lexicon:{lb:'LEXICON',c:'#aeb1b4'},economics:{lb:'ECON',c:'#7fd58c'},
-                 daily:{lb:'일기',c:'#c2a0e8'}};   /* 일기(daily)는 2026-11 에 추가 — 그 전에는 검색에 안 걸렸다 */
+                 daily:{lb:'일기',c:'#c2a0e8'},   /* 일기(daily)는 2026-11 에 추가 — 그 전에는 검색에 안 걸렸다 */
+                 stock:{lb:'종목 노트',c:'#ff8a7a'}};   /* 종목 공부 노트(2026-11-30) — 티커 · 회사 이름으로도 찾는다 */
   /* THESIS 는 KnowledgeNotes.data.thesis 에 있지만 여는 방법이 다르다(ThesisApp.open).
      그래서 NOTE_META 에 넣지 않고 따로 수집한다. */
   var THESIS_C='#e0709c', CONV_C='#4d8bff', JN_C='#3fc4b0';
@@ -4393,10 +4410,14 @@ window.addEventListener('storage', function(e){
               var tmp=document.createElement('div'); tmp.innerHTML=String(n.content||'');
               body=(tmp.textContent||'').replace(/\s+/g,' ').trim();
             }catch(e){}
-            out.push({kind:'note', lb:NOTE_META[tp].lb, c:NOTE_META[tp].c, t:title, sub:(tp==='daily'&&n.day)?('일기 · '+n.day):'노트 열기', mt:n.mtime||0,
+            if(tp==='stock' && !(n.title||'').trim()) title=String(n.tk||'')+' 공부 노트';
+            out.push({kind:'note', lb:NOTE_META[tp].lb, c:NOTE_META[tp].c, t:title,
+              sub:(tp==='daily'&&n.day)?('일기 · '+n.day):(tp==='stock'?('종목 노트 · '+String(n.tk||'')+(n.day?' · '+n.day:'')):'노트 열기'), mt:n.mtime||0,
               body:body, ntype:tp, nid:n.id,
-              key:(title+' '+body+(tp==='daily'?' 일기 '+(n.day||''):'')).toLowerCase(),
+              key:(title+' '+body+(tp==='daily'?' 일기 '+(n.day||''):'')+(tp==='stock'?' 종목 노트 '+String(n.tk||'')+' '+String(n.nm||''):'')).toLowerCase(),
               run:function(){
+                /* 종목 노트는 그 종목을 고른 채로 연다 — 차트 · 재무가 같은 종목으로 바뀐다 */
+                if(tp==='stock' && window.__nnStocks && window.__nnStocks.openNote){ window.__nnStocks.openNote(n.id); return; }
                 /* 일기는 날짜로 연다 — 달력·갤러리와 같은 길을 타야 화면이 맞게 바뀐다 */
                 if(tp==='daily' && n.day && window.__nnDaily && window.__nnDaily.open){
                   if(typeof switchPage==='function') switchPage('daily');
@@ -4548,7 +4569,7 @@ window.addEventListener('storage', function(e){
     try{
       (typeof HOLDINGS!=='undefined' && Array.isArray(HOLDINGS) ? HOLDINGS : []).forEach(function(h){
         if(!h || !h.sym) return;
-        out.push({kind:'hold', lb:'종목', c:'#ff7a7a', t:String(h.tk||'')+(h.nm?' · '+h.nm:''), sub:'종목 분석 열기',
+        out.push({kind:'hold', lb:'종목', c:'#ff8a7a', t:String(h.tk||'')+(h.nm?' · '+h.nm:''), sub:'종목 분석 열기 — 공부 노트 · 차트 · 재무',
           key:(String(h.tk||'')+' '+String(h.nm||'')+' '+String(h.sym||'')).toLowerCase(),
           run:function(){ window.__nnGo.holding(h.sym); }});
       });
@@ -6157,7 +6178,9 @@ window.addEventListener('storage', function(e){
     lexicon:{lb:'LEXICON', c:'#aeb1b4', page:'lexicon'},
     economics:{lb:'ECON', c:'#7fd58c', page:'economics'},
     /* 2026-11-23 (개선제안 S-3): 일기도 '최근 기록'과 통계에 넣는다 — 예전에는 빠져 있었다 */
-    daily:{lb:'DAILY', c:'#c2a0e8', page:'daily'}
+    daily:{lb:'DAILY', c:'#c2a0e8', page:'daily'},
+    /* 2026-11-30: 종목 공부 노트 (KNOWLEDGE › 종목) */
+    stock:{lb:'STOCK', c:'#ff8a7a', page:'stock'}
   };
   /* 일기는 연 적이 없으면 mtime 이 없다 — 그 날짜(정오)를 대신 쓴다 */
   function dayTs(day){ var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day||'')); return m? new Date(+m[1],+m[2]-1,+m[3],12).getTime() : 0; }
@@ -6183,7 +6206,8 @@ window.addEventListener('storage', function(e){
         if(!n||!n.id) return;
         var mt=n.mtime||0;
         if(t==='daily'){ if(!stripHtml(n.content)) return; mt=Math.max(mt, dayTs(n.day)); }   /* 빈 일기는 세지 않는다 */
-        all.push({type:t, id:n.id, title:(n.title||'').trim()||'제목 없음',
+        if(t==='stock'){ if(!stripHtml(n.content) && !(n.title||'').trim()) return; mt=Math.max(mt, dayTs(n.day)); }   /* 빈 종목 노트도 */
+        all.push({type:t, id:n.id, title:(n.title||'').trim()||(t==='stock'?String(n.tk||'')+' 공부 노트':'제목 없음'),
           snippet:stripHtml(n.content).slice(0,52), mtime:mt, idx:i, day:n.day||''});
       });
     });
@@ -6206,6 +6230,7 @@ window.addEventListener('storage', function(e){
         var m=TYPE_META[t];
         /* 일기는 날짜로 연다 — 달력과 같은 길을 타야 화면이 맞게 바뀐다 */
         var dd=el.getAttribute('data-day');
+        if(t==='stock' && window.__nnStocks && window.__nnStocks.openNote){ window.__nnStocks.openNote(id); return; }
         if(t==='daily' && dd && window.__nnDaily && window.__nnDaily.open){
           try{ if(typeof switchPage==='function') switchPage('daily'); }catch(e){}
           setTimeout(function(){ try{ window.__nnDaily.open(dd); }catch(e){} }, 200);
