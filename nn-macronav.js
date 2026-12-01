@@ -17,6 +17,12 @@
         올린 카드의 제목 줄에 [↩ 원래 자리](늘 보임) — 그 카드만 처음 자리로. 칩 줄의 [↺ 원래 순서로]는 전부를(휴대폰에서도 보임).
         카드는 실제로 옮기지 않고 CSS order 로만 자리를 바꾼다 — TradingView 창(iframe)을 옮기면 다시 불러오기 때문.
 
+   2026-12-01 바로 가기 줄 다시 디자인 (회장님: "검은 줄이 디자인적으로 별로 · LIVE TICKER 위에 떠 있어 생뚱맞다 · 콤팩트하고 세련되게")
+     예전: 화면 끝에서 끝까지 검은 띠(높이 47px · 지금 카드는 금색으로 꽉 찬 칩) — 머리말과 시세 띠 사이에 혼자 떠 있었다.
+     지금: 머리말 글자와 같은 왼쪽 줄에서 시작하는 작은 캡슐 하나(높이 약 34px · 내용만큼 폭) — 머리말의 끝줄처럼 붙는다.
+           평소에는 옅은 테두리만. 내려서 메뉴 띠 밑에 붙으면(.stuck) 어두운 유리 캡슐(흐림 · 그림자)이 되어 떠 있다.
+           지금 보는 카드는 MACRO 주황 기운 · 접힌 카드는 흐리게. 붙는 높이는 메뉴 띠 높이(--nn-nav-h · nn-polish) + 8px.
+
    기억 (이 기기에만 — 휴대폰과 PC 의 보기 습관이 다르므로)
      nn_macro_fold_v1   { 카드 키: 1 }       접은 카드
      nn_macro_order_v1  [ 카드 키, … ]        맨 위로 올린 카드 (앞쪽이 위)
@@ -41,24 +47,37 @@
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
 
   var CSS = [
-  '#mcChips{position:sticky;top:var(--mc-top,53px);z-index:150;display:flex;align-items:center;gap:4px;margin:0 0 18px;padding:7px 8px;',
-  '  border-radius:var(--nn-r-lg,12px);background:rgba(9,9,11,.8);-webkit-backdrop-filter:blur(14px) saturate(1.1);backdrop-filter:blur(14px) saturate(1.1);',
-  '  border:1px solid rgba(255,255,255,.09);box-shadow:0 10px 30px -18px rgba(0,0,0,.9);font-family:var(--nn-font,\'Pretendard\',sans-serif)}',
-  '#mcChips .mc-list{display:flex;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-behavior:smooth}',
+  '#mcChips{position:sticky;top:calc(var(--nn-nav-h,53px) + 8px);z-index:150;display:flex;align-items:center;gap:2px;box-sizing:border-box;',
+  '  width:max-content;max-width:calc(100% - 5rem);margin:-6px 2.5rem 0;padding:3px;border-radius:999px;',
+  '  background:rgba(255,255,255,.022);border:1px solid rgba(255,255,255,.09);',
+  '  transition:background-color .25s ease,border-color .25s ease,box-shadow .25s ease;font-family:var(--nn-font,\'Pretendard\',sans-serif)}',
+  '#mcChips.stuck{background:rgba(13,13,16,.8);border-color:rgba(255,255,255,.12);',
+  '  -webkit-backdrop-filter:blur(16px) saturate(1.25);backdrop-filter:blur(16px) saturate(1.25);',
+  '  box-shadow:0 12px 30px -16px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.05)}',
+  '#mcChips .mc-list{display:flex;gap:1px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-behavior:smooth;border-radius:999px}',
   '#mcChips .mc-list::-webkit-scrollbar{display:none}',
-  '#mcChips .mcc{flex:none;cursor:pointer;font:600 var(--nn-fs-md,13px)/1 var(--nn-font,\'Pretendard\',sans-serif);padding:8px 13px;border-radius:999px;white-space:nowrap;',
-  '  color:var(--nn-ink-2,rgba(240,237,230,.72));background:transparent;border:1px solid transparent;transition:color .18s,background-color .18s}',
-  '#mcChips .mcc:hover{color:var(--nn-ink,#f0ede6);background:rgba(255,255,255,.07)}',
-  '#mcChips .mcc.on{color:#14120f;background:var(--nn-gold-2,#e8c47e)}',
-  '#mcChips .mcc.fold{color:var(--nn-ink-4,rgba(240,237,230,.34))}',
-  '#mcChips .mcc.fold.on{color:#14120f}',
-  '#mcChips .mc-act{flex:none;cursor:pointer;font:600 var(--nn-fs-sm,12px)/1 var(--nn-font,\'Pretendard\',sans-serif);padding:8px 10px;border-radius:var(--nn-r,9px);white-space:nowrap;',
-  '  color:var(--nn-ink-3,rgba(240,237,230,.5));background:transparent;border:0}',
-  '#mcChips .mc-act:hover{color:var(--nn-ink,#f0ede6)}',
-  '#mcChips .mc-act.mc-reset{color:var(--nn-gold-2,#e8c47e);border:1px solid rgba(232,196,126,.45);border-radius:999px;padding:7px 11px}',
-  '#mcChips .mc-act.mc-reset:hover{color:#fff;background:rgba(232,196,126,.14)}',
-  'html.nn-nav-light #mcChips .mc-act.mc-reset{color:#8a6420;border-color:rgba(138,100,32,.45)}',
-  '#mcChips .mc-sep{flex:none;width:1px;height:18px;background:rgba(255,255,255,.12);margin:0 2px}',
+  '#mcChips .mcc{flex:none;cursor:pointer;font:600 12.5px/1 var(--nn-font,\'Pretendard\',sans-serif);letter-spacing:-.005em;padding:7px 12px;border-radius:999px;white-space:nowrap;',
+  '  color:rgba(240,237,230,.6);background:transparent;border:0;transition:color .16s,background-color .16s,box-shadow .16s}',
+  '#mcChips .mcc:hover{color:#f6f3ee;background:rgba(255,255,255,.07)}',
+  '#mcChips .mcc.on{color:#ffcfb6;background:rgba(255,110,64,.17);box-shadow:inset 0 0 0 1px rgba(255,130,80,.3)}',
+  '#mcChips .mcc.fold{color:rgba(240,237,230,.3)}',
+  '#mcChips .mcc.fold.on{color:#ffcfb6}',
+  '#mcChips .mc-sep{flex:none;width:1px;height:14px;background:rgba(255,255,255,.13);margin:0 5px}',
+  '#mcChips .mc-act{flex:none;cursor:pointer;font:600 11.5px/1 var(--nn-font,\'Pretendard\',sans-serif);padding:7px 11px;border-radius:999px;white-space:nowrap;',
+  '  color:rgba(240,237,230,.42);background:transparent;border:0;transition:color .16s,background-color .16s}',
+  '#mcChips .mc-act:hover{color:#f6f3ee;background:rgba(255,255,255,.06)}',
+  '#mcChips .mc-act.mc-reset{color:#e8c47e}',
+  '#mcChips .mc-act.mc-reset:hover{color:#fff;background:rgba(232,196,126,.12)}',
+  /* 밝은 바탕(홈의 밝은 스크롤 바탕 설정을 MACRO 에서도 쓰는 경우) */
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mcChips{background:rgba(20,18,15,.025);border-color:rgba(20,18,15,.15)}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mcChips .mcc{color:rgba(26,26,26,.62)}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mcChips .mcc:hover{color:#14120f;background:rgba(20,18,15,.06)}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mcChips .mcc.on{color:#9a3f12;background:rgba(255,110,64,.13);box-shadow:inset 0 0 0 1px rgba(200,80,30,.25)}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mcChips .mcc.fold{color:rgba(26,26,26,.32)}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mcChips .mc-act{color:rgba(26,26,26,.48)}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mcChips .mc-act.mc-reset{color:#8a6420}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mcChips .mc-sep{background:rgba(20,18,15,.16)}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mcChips.stuck,html.nn-nav-light #mcChips.stuck{background:rgba(250,248,243,.9);border-color:rgba(20,18,15,.12);box-shadow:0 12px 28px -18px rgba(20,18,15,.45)}',
   /* 카드 제목 줄의 단추 */
   '#page-macro .macro-card-title .mc-ctl{order:2;margin-left:auto;display:inline-flex;align-items:center;gap:2px;flex:none;padding-left:10px}',
   '#page-macro .mc-ctl button{cursor:pointer;font:600 var(--nn-fs-xs,11px)/1 var(--nn-font,\'Pretendard\',sans-serif);letter-spacing:0;text-transform:none;',
@@ -79,12 +98,12 @@
   /* 건너뛴 카드를 잠깐 표시 */
   '@keyframes mcFlash{0%{box-shadow:0 0 0 2px rgba(232,196,126,.75)}100%{box-shadow:0 0 0 2px rgba(232,196,126,0)}}',
   '#page-macro .macro-card.mc-flash{animation:mcFlash 1.4s ease-out 1}',
-  /* 밝은 바탕 위 (홈의 밝은 스크롤 바탕 설정을 MACRO 에서도 쓰는 경우) */
-  'html.nn-nav-light #mcChips{background:rgba(250,248,243,.86);border-color:rgba(20,18,15,.12)}',
-  'html.nn-nav-light #mcChips .mcc{color:rgba(26,26,26,.7)}html.nn-nav-light #mcChips .mcc.on{color:#fff;background:#3d3a33}',
-  '@media (max-width:768px){#mcChips{margin:0 -4px 14px;padding:6px;border-radius:10px}#mcChips .mcc{padding:8px 11px;font-size:var(--nn-fs-sm,12px)}#mcChips .mc-act.wide{display:none}',
-  '  #page-macro .mc-ctl{padding-left:6px}#page-macro .mc-ctl .mc-top{font-size:0;padding:5px 8px}#page-macro .mc-ctl .mc-top::before{content:"⤒";font-size:14px;line-height:1}',
-  '  #mcChips .mc-act.mc-reset{padding:7px 9px}}',
+  /* 휴대폰 — 머리말 여백(1.2rem)에 맞추고, 캡슐 안 칩 줄은 옆으로 민다 */
+  '@media (max-width:768px){#mcChips{margin:-4px 1.2rem 0;max-width:calc(100% - 2.4rem)}#mcChips .mcc{padding:7px 10px;font-size:12px}',
+  /* 칩이 캡슐 밖으로 이어진다는 표시 — 오른쪽 끝을 흐리게 */
+  '  #mcChips .mc-list{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 22px),transparent)}',
+  '  #mcChips .mc-act{padding:7px 9px;font-size:11px}',
+  '  #page-macro .mc-ctl{padding-left:6px}#page-macro .mc-ctl .mc-top{font-size:0;padding:5px 8px}#page-macro .mc-ctl .mc-top::before{content:"⤒";font-size:14px;line-height:1}}',
   '@media (prefers-reduced-motion: reduce){#mcChips .mc-list{scroll-behavior:auto}#page-macro .macro-card.mc-flash{animation:none}}'
   ].join('\n');
 
@@ -200,7 +219,6 @@
   }
   function paintChips(){
     var b = ensureBar(); if (!b) return;
-    b.style.setProperty('--mc-top', navH() + 'px');
     var f = rd(FOLD_KEY, {}), o = rd(ORDER_KEY, []);
     var list = chipList();
     var h = '<div class="mc-list" role="list">' + list.map(function(x){
@@ -217,7 +235,9 @@
   }
   function jump(card){
     var b = ensureBar();
-    var off = navH() + (b ? b.getBoundingClientRect().height : 0) + 14;
+    /* 캡슐이 붙는 자리(메뉴 띠 + 8px) 바로 아래 14px 에 카드가 오게 */
+    var stickTop = b ? (parseFloat(getComputedStyle(b).top) || navH()) : navH();
+    var off = stickTop + (b ? b.getBoundingClientRect().height : 0) + 14;
     var y = card.getBoundingClientRect().top + window.pageYOffset - off;
     try { window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' }); } catch(e) { window.scrollTo(0, Math.max(0, y)); }
     card.classList.remove('mc-flash'); void card.offsetWidth; card.classList.add('mc-flash');
@@ -244,13 +264,21 @@
     else if (b.classList.contains('mc-back')) restore(k);
   }, true);
 
+  /* ── 메뉴 띠 밑에 붙었는가 — 붙으면 유리 캡슐(.stuck) ── */
+  function stuckCheck(b){
+    var top = parseFloat(getComputedStyle(b).top) || 0;
+    var on = (window.pageYOffset || 0) > 0 && b.getBoundingClientRect().top <= top + 0.5;
+    if (on !== b.classList.contains('stuck')) b.classList.toggle('stuck', on);
+  }
+
   /* ── 지금 보고 있는 카드 ── */
   var cur = '', lockSpy = 0, raf = 0;
   function spy(){
     raf = 0;
-    if (Date.now() < lockSpy) return;
     var pg = document.getElementById('page-macro'); if (!pg || !pg.classList.contains('active')) return;
     var b = ensureBar(); if (!b) return;
+    stuckCheck(b);
+    if (Date.now() < lockSpy) return;
     var line = navH() + b.getBoundingClientRect().height + 40, best = '', bestTop = -Infinity;
     chipList().forEach(function(x){
       var c = cardByKey(x[0]); if (!c) return;
@@ -264,7 +292,7 @@
     }
   }
   window.addEventListener('scroll', function(){ if (!raf) raf = requestAnimationFrame(spy); }, { passive:true });
-  window.addEventListener('resize', function(){ if (bar) bar.style.setProperty('--mc-top', navH() + 'px'); });
+  window.addEventListener('resize', function(){ if (!raf) raf = requestAnimationFrame(spy); });
 
   function boot(){
     injectCss();

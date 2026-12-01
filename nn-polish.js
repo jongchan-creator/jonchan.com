@@ -15,6 +15,10 @@
         · 위는 짙고 아래 끝으로 갈수록 투명해진다(아래 경계가 칼같이 잘리지 않는다)
         · 나타나고 사라질 때 투명도로 0.55초 동안 천천히 바뀐다
           (예전에는 그라데이션 바탕을 띠에 바로 넣어서 전환 효과가 먹지 않고 툭 바뀌었다)
+      2026-12-01 (회장님: "스크롤하면 생기는 검은 배경이 불필요하게 두껍다") — 얇게
+        · 내렸을 때 띠의 위아래 여백 11px → 6px (PC 53 → 약 43px) · 0.3초 동안 줄어든다
+        · 막이 띠 아래로 번지는 길이 30px → 10px (검게 보이던 높이 약 83 → 53px)
+        · 띠 높이를 --nn-nav-h 로 알려 준다 — 그 밑에 붙는 것(MACRO 바로 가기 · 글 편집 툴바)이 같이 올라붙는다
 
    ② 키보드 초점 표시 (V-10)
       Tab 키로 옮겨 다닐 때만 금색 테두리가 보인다(:focus-visible).
@@ -37,13 +41,18 @@
   var CSS = [
   /* ── ① 메뉴 띠 ── */
   /* 바탕막: 띠보다 30px 더 내려와 그 구간에서 투명하게 사라진다. 흐림(blur)도 같은 모양으로 옅어진다 */
-  'html .nav::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-30px;z-index:-1;pointer-events:none;',
+  'html .nav::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-10px;z-index:-1;pointer-events:none;',
   '  background:rgba(7,7,9,.84);',
   '  -webkit-backdrop-filter:blur(12px) saturate(1.12);backdrop-filter:blur(12px) saturate(1.12);',
-  '  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 44px),rgba(0,0,0,.55) calc(100% - 24px),transparent 100%);',
-  '  mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 44px),rgba(0,0,0,.55) calc(100% - 24px),transparent 100%);',
+  '  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 13px),rgba(0,0,0,.5) calc(100% - 6px),transparent 100%);',
+  '  mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 13px),rgba(0,0,0,.5) calc(100% - 6px),transparent 100%);',
   '  opacity:0;transition:opacity .55s cubic-bezier(.22,1,.36,1),background-color .4s ease}',
   'html.nn-nav-solid .nav::before{opacity:1}',
+  /* 내렸을 때는 띠를 얇게 — 위아래 여백만 줄인다(글자 크기 · 버튼은 그대로) */
+  'html .nav{transition:padding-top .3s cubic-bezier(.22,1,.36,1),padding-bottom .3s cubic-bezier(.22,1,.36,1)}',
+  'html.nn-nav-solid .nav{padding-top:6px!important;padding-bottom:6px!important}',
+  /* 글 편집 툴바도 얇아진 띠 바로 밑에 붙는다(원래 58px · 휴대폰 52px) */
+  'html.nn-nav-solid .editor-toolbar.tb-sticky{top:calc(var(--nn-nav-h,53px) + 5px)}',
   /* 밝은 바탕 위 — 막도 밝게, 글자는 어둡게 */
   'html.nn-nav-light .nav::before{background:rgba(251,250,247,.9)}',
   '@media (prefers-reduced-motion:reduce){html .nav::before{transition:none}}',
@@ -81,19 +90,48 @@
   '#intelDrawer.intel-drawer.open{visibility:visible;',
   '  transition:transform .45s cubic-bezier(.16,1,.3,1),visibility 0s!important}',
 
-  /* ── ④ MACRO 연결 설정 카드 — 연결이 끝난 뒤에는 한 줄로 (개선제안 V-2 중 회장님이 고른 부분) ── */
+  /* ── ④ MACRO 연결 설정 — 연결이 끝난 뒤에는 상자 없이 한 줄로 (개선제안 V-2 · 2026-12-01 더 단순하게) ──
+     2026-12-01 회장님: "이미 확인했고 연결 완료한 상태라면 완전 심플하게 접어서, MACRO 머리 부분이 심플하게"
+     예전(11-18): 상자는 그대로 두고 안의 카드만 접은 126px 상자('SETUP · 연결 완료' · LIVE 시각 · 데이터 출처 · 초록 점 두 줄 · [설정 열기]).
+     지금: 상자 · 테두리 · 위 라벨을 모두 걷고, 설명 아래 글자 한 줄만 —  ● LIVE 00:41:28 기준 · 연결됨 글로벌 시세 · 국내 지수 · 뉴스  ⚙ 연결 설정
+           [연결 설정]을 누르면 예전 상자가 그대로 펼쳐진다(키 바꾸기 · 안내). 데이터 출처는 줄에 마우스를 올리면. */
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open){display:flex;align-items:center;flex-wrap:wrap;gap:6px 0;max-width:none;margin-top:20px;',
+  '  padding:0!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important}',
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open):before,#page-macro .macro-panel.mp-min:not(.mp-min-open):after{display:none!important}',
   '#page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-cards,',
-  '#page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-guides{display:none!important}',
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-guides,',
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-src{display:none!important}',
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-top{display:inline-flex;gap:0}',
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-live{gap:8px}',
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-live .live-dot{width:6px;height:6px}',
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-live-txt{flex-direction:row;align-items:baseline;gap:7px;line-height:1}',
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-live-label{font-size:8px;letter-spacing:.2em}',
+  '#page-macro .macro-panel.mp-min:not(.mp-min-open) .macro-ts{font-size:12px;font-weight:600;letter-spacing:.02em;color:rgba(255,214,190,.92)}',
   '#page-macro .macro-panel.mp-min:before{content:"SETUP \\00B7  연결 완료"!important}',
-  '#mpMini{display:flex;align-items:center;gap:8px 20px;flex-wrap:wrap;margin-top:14px;',
-  '  font-family:\'Pretendard\',\'Noto Sans KR\',sans-serif;font-size:12.5px;font-weight:600;color:rgba(240,237,230,.88)}',
-  '#page-macro .macro-panel.mp-min.mp-min-open #mpMini{margin-bottom:16px}',
-  '#mpMini .mm-it{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}',
-  '#mpMini .mm-it i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 7px rgba(74,222,128,.85);flex:none}',
-  '#mpMini .mm-tg{margin-left:auto;cursor:pointer;font-family:inherit;font-size:12px;font-weight:600;color:#ff8a2a;',
-  '  background:transparent;border:1px solid rgba(255,138,42,.45);border-radius:999px;padding:6px 14px;transition:background-color .18s,border-color .18s}',
-  '#mpMini .mm-tg:hover{background:rgba(255,138,42,.12);border-color:rgba(255,138,42,.8)}',
-  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mpMini{color:#2b2823}',
+  '#mpMini{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 9px;',
+  '  font-family:\'Pretendard\',\'Noto Sans KR\',sans-serif;font-size:12px;font-weight:500;line-height:1.3;color:rgba(240,237,230,.6)}',
+  '#mpMini::before{content:"";width:1px;height:12px;background:rgba(255,255,255,.16);margin:0 6px 0 14px}',
+  '#mpMini .mm-ok{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:#9fe3b9;white-space:nowrap}',
+  '#mpMini .mm-ok svg{width:12px;height:12px;flex:none}',
+  '#mpMini .mm-what{white-space:nowrap}',
+  '#mpMini .mm-tg{display:inline-flex;align-items:center;gap:5px;margin-left:8px;cursor:pointer;font-family:inherit;font-size:11.5px;font-weight:600;',
+  '  color:rgba(240,237,230,.5);background:transparent;border:1px solid rgba(255,255,255,.13);border-radius:999px;padding:4px 10px 4px 8px;',
+  '  transition:color .18s,border-color .18s,background-color .18s}',
+  '#mpMini .mm-tg svg{width:12px;height:12px;flex:none}',
+  '#mpMini .mm-tg:hover{color:#ffb88a;border-color:rgba(255,138,42,.55);background:rgba(255,138,42,.08)}',
+  /* 펼친 상자 — 예전 모양 그대로 · 맨 위 줄에 상태와 [접기] */
+  '#page-macro .macro-panel.mp-min.mp-min-open #mpMini{display:flex;margin:14px 0 16px}',
+  '#page-macro .macro-panel.mp-min.mp-min-open #mpMini::before{display:none}',
+  '#page-macro .macro-panel.mp-min.mp-min-open #mpMini .mm-tg{margin-left:auto}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mpMini{color:#5a5650}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mpMini .mm-ok{color:#1d7a46}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mpMini::before{background:rgba(20,18,15,.2)}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #mpMini .mm-tg{color:#5a5650;border-color:rgba(20,18,15,.2)}',
+  'html.nn-lightsurface:not(.nn-bgscroll-dark) #page-macro .macro-panel.mp-min:not(.mp-min-open) .macro-ts{color:#8a4a24}',
+  /* 머리말이 짧아졌으니 시세 띠까지의 빈 곳도 조금 줄인다(76 → 56px) */
+  '#page-macro .macro-tickers{margin-top:56px}',
+  '@media (max-width:600px){#mpMini::before{display:none}#page-macro .macro-panel.mp-min:not(.mp-min-open){gap:8px 0}',
+  '  #page-macro .macro-panel.mp-min:not(.mp-min-open) .mp-top{flex:1 1 100%}#mpMini .mm-tg{margin-left:auto}}',
 
   /* 검색창이 닫히며 흐려지는 0.18초 동안에도 목록이 눌려서, Esc 직후의 클릭이 엉뚱한 기록을 열 수 있었다 */
   '#cmdkOv:not(.show){pointer-events:none}',
@@ -139,7 +177,7 @@
   '}',
   '#books-editor-layout:not(.editing) .editor-sidebar-list > .note-group > .note-group-body{min-height:0!important}',
 
-  '@media (prefers-reduced-motion: reduce){.nav{transition:none}}'
+  '@media (prefers-reduced-motion: reduce){.nav,html .nav{transition:none}}'
   ].join('\n');
 
   function injectCss(){
@@ -168,6 +206,13 @@
     var r = bg.getBoundingClientRect();
     return r.top <= mid && r.bottom > mid;
   }
+  /* 띠 높이를 --nn-nav-h 로 — 얇아지는 0.3초 동안에도 · 끝난 뒤에도(transitionend) 맞춘다 */
+  var navHNow = 0;
+  function navVar(){
+    var n = document.querySelector('.nav'); if (!n) return;
+    var h = Math.round(n.getBoundingClientRect().height);
+    if (h && h !== navHNow){ navHNow = h; document.documentElement.style.setProperty('--nn-nav-h', h + 'px'); }
+  }
   function update(){
     raf = 0;
     var root = document.documentElement;
@@ -175,6 +220,7 @@
     var light = isLightUnderNav();
     root.classList.toggle('nn-nav-solid', y > 20);
     root.classList.toggle('nn-nav-light', light && y > 20);
+    navVar();
   }
   function onEvt(){ if (!raf) raf = requestAnimationFrame(update); }
 
@@ -215,10 +261,18 @@
     try { window.switchPage(name); } catch(e) {}
   }
 
-  /* ── ④ MACRO 연결 설정 카드 한 줄로 ──
-     시세 키와 프록시가 둘 다 '적용됨'이면 카드 두 장과 안내 두 줄을 접고 한 줄만 남긴다.
-     "설정 열기"를 누르면 예전 모습 그대로 펼쳐진다. 하나라도 비어 있으면 손대지 않는다(처음 온 사람은 설정부터 봐야 한다).
+  /* ── ④ MACRO 연결 설정 — 한 줄로 ──
+     시세 키와 프록시가 둘 다 '적용됨'이면 상자를 걷고 설명 아래 한 줄만 남긴다(2026-12-01 — 예전엔 상자 안에서 카드만 접었다).
+     [연결 설정]을 누르면 예전 상자가 그대로 펼쳐진다. 하나라도 비어 있으면 손대지 않는다(처음 온 사람은 설정부터 봐야 한다).
      머리말(제목·설명)은 건드리지 않는다. */
+  var GEAR = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/>'
+    + '<path d="M8 1.6v1.7M8 12.7v1.7M14.4 8h-1.7M3.3 8H1.6M12.5 3.5l-1.2 1.2M4.7 11.3l-1.2 1.2M12.5 12.5l-1.2-1.2M4.7 4.7L3.5 3.5"/></svg>';
+  function paintTg(panel, b){
+    var open = panel.classList.contains('mp-min-open');
+    b.innerHTML = open ? '접기 ▴' : GEAR + '연결 설정';
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+    b.title = open ? '연결 설정 접기' : 'FMP 키 · Worker 주소 바꾸기 · 발급 안내';
+  }
   function macroMini(){
     var panel = document.querySelector('#page-macro .macro-panel');
     if (!panel) return;
@@ -233,19 +287,21 @@
     if (!bar){
       bar = document.createElement('div');
       bar.id = 'mpMini';
-      bar.innerHTML = '<span class="mm-it"><i></i>글로벌 시세 연결됨</span>'
-                    + '<span class="mm-it"><i></i>국내 지수 · 뉴스 연결됨</span>'
-                    + '<button type="button" class="mm-tg" aria-expanded="false">설정 열기 ▾</button>';
+      bar.innerHTML = '<span class="mm-ok"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.4l2.9 2.8 6.1-6.4"/></svg>연결됨</span>'
+                    + '<span class="mm-what">글로벌 시세 · 국내 지수 · 뉴스</span>'
+                    + '<button type="button" class="mm-tg" aria-expanded="false"></button>';
       var top = panel.querySelector('.mp-top');
       if (top && top.nextSibling) panel.insertBefore(bar, top.nextSibling); else panel.appendChild(bar);
       bar.querySelector('.mm-tg').addEventListener('click', function(e){
         e.stopPropagation();
-        var open = panel.classList.toggle('mp-min-open');
-        this.textContent = open ? '설정 접기 ▴' : '설정 열기 ▾';
-        this.setAttribute('aria-expanded', open ? 'true' : 'false');
+        panel.classList.toggle('mp-min-open');
+        paintTg(panel, this);
       });
     }
+    var src = document.getElementById('mpSrcName');
+    bar.title = '데이터 ' + ((src && src.textContent) || 'FMP · CoinGecko · ExchangeRate') + ' · Cloudflare Worker';
     panel.classList.add('mp-min');
+    paintTg(panel, bar.querySelector('.mm-tg'));
   }
   function macroMiniSoon(){ setTimeout(macroMini, 250); setTimeout(macroMini, 1500); }
 
@@ -284,6 +340,8 @@
       if (e.target && e.target.closest && e.target.closest('#page-macro .macro-panel') && !e.target.closest('#mpMini')) macroMiniSoon();
     }, true);
     update();
+    var nv = document.querySelector('.nav');
+    if (nv) nv.addEventListener('transitionend', function(e){ if (e.target === nv) navVar(); });
     setTimeout(returnToPlace, 0);     /* 다른 모듈의 DOMContentLoaded 처리가 끝난 뒤 */
     window.addEventListener('scroll', onEvt, { passive: true });
     window.addEventListener('resize', onEvt, { passive: true });
