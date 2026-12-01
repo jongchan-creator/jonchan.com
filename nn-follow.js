@@ -583,7 +583,7 @@
       + '<tr class="grp"><td colspan="' + (cols.length + 1) + '">재무상태 · 주식</td></tr>'
       + line('현금성 자산', cash, fmtN, '', true) + line('장기 차입금', ltd, fmtN, '', true) + line('희석 주식 수 (백만 주)', sh, shF)
       + '</tbody></table></div>'
-      + '<div class="fu-src">출처: SEC 공시(10-K · 10-Q)의 XBRL 원본 숫자 · 같은 기간을 정정해 다시 낸 숫자가 있으면 가장 나중 것 · 마지막 공시 ' + esc(lastFiled || '—') + ' · 숫자를 누르면 그 공시 원문<br>˚ 표시 = 10-Q 가 누적(3 · 6 · 9개월)으로만 적어 빼기로 만든 분기 값 · EPS · 주식 수는 빼기로 만들지 않아 4분기가 비어요 · 장기 차입금은 회사가 적은 항목 그대로(유동 부분 포함 여부가 회사마다 달라요)</div>';
+      + '<div class="fu-src">출처: SEC 정기 보고서(10-K · 10-Q)의 XBRL 원본 숫자 — 위임장(DEF 14A) · 8-K 숫자는 쓰지 않아요 · 같은 기간을 정정해 다시 낸 숫자가 있으면 가장 나중 것 · 마지막 공시 ' + esc(lastFiled || '—') + ' · 숫자를 누르면 그 공시 원문<br>˚ 표시 = 10-Q 가 누적(3 · 6 · 9개월)으로만 적어 빼기로 만든 분기 값 · EPS · 주식 수는 빼기로 만들지 않아 4분기가 비어요 · 장기 차입금은 회사가 적은 항목 그대로(유동 부분 포함 여부가 회사마다 달라요)</div>';
   }
   function errText(e){ if (!e) return ''; if (e === 'sec_forbidden') return 'SEC 가 요청을 막았어요 — Worker 의 SEC_UA 를 확인해 주세요.'; if (e === 'not_found' || e === 'http_404') return 'SEC 에 이 회사의 XBRL 숫자가 없어요.'; if (e === 'timeout') return '시간이 너무 걸렸어요 — 다시 열어 보세요.'; return '(' + e + ')'; }
   /* 실적 발표 탭 */

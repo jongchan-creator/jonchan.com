@@ -5,6 +5,7 @@
    · 점수 없음 — 객관 지표만. 기준은 켜고 끄고 숫자를 바꿀 수 있다(nn_rx_crit_v1 · 클라우드)
    · 후보 고르기는 '자동 + 직접 고정' (📌 고정 · 빼기 · 되살리기 — nn_rx_pins_v1 · 클라우드)
    · 숫자는 nn-rx-data.js 가 원본(SEC · Yahoo)에서 받아 계산한다. 이 파일은 그리기만.
+   · v2(2026-11-30): 카드마다 [숫자 근거 · 원문](접힘) — 계산식 · 기간 · Yahoo 비교 기준 · 10-K 원문 링크 / 갈래 패널 4개를 거의 불투명한 어두운 유리로
    [팔로업 FOLLOW-UP] 화면은 nn-follow.js (window.__rxFollow)
    window.__nnResearch = { mode(), setMode(m, o), lane(id), refresh(lane) }
    ══════════════════════════════════════════════════════════════════ */
@@ -17,7 +18,7 @@
 
   var PK = 'nn_rx_pins_v1', LK = 'nn_rx_lane_v1';
   var ORDER = ['comp', 'ten', 'theme', 'guru'];
-  var S = { mode: 'discover', lane: D.lsGet(LK, 'comp'), crit: false, page: {}, gtab: 'all', res: {}, busy: {}, prog: {}, err: {}, newN: D.lsGet('nn_rx_newn_v1', {}) || {}, rankOpen: false, menu: null, hidOpen: false, daily: {} };
+  var S = { mode: 'discover', lane: D.lsGet(LK, 'comp'), crit: false, page: {}, gtab: 'all', res: {}, busy: {}, prog: {}, err: {}, newN: D.lsGet('nn_rx_newn_v1', {}) || {}, rankOpen: false, menu: null, hidOpen: false, daily: {}, bOpen: {} };
   if (ORDER.indexOf(S.lane) < 0) S.lane = 'comp';
 
   function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -69,16 +70,17 @@
     '.rx-steps b{color:rgba(240,237,230,.9);font-weight:600}.rx-steps i{font-style:normal;color:rgba(240,237,230,.3)}',
     /* 문 */
     '.rx-doors{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}',
-    '.rx-door{position:relative;display:flex;flex-direction:column;text-align:left;padding:20px 20px 18px;border-radius:18px;border:1px solid rgba(255,255,255,.085);background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.012) 60%);color:inherit;transition:border-color .2s,transform .2s}',
-    '.rx-door:hover{border-color:rgba(255,255,255,.2);transform:translateY(-1px)}',
-    '.rx-door.on{border-color:var(--lc);box-shadow:0 0 0 1px color-mix(in srgb,var(--lc) 40%,transparent),0 18px 40px -22px color-mix(in srgb,var(--lc) 60%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--lc) 13%,transparent),rgba(255,255,255,.012) 70%)}',
+    /* 사진 배경 위에서도 또렷하게 — 거의 불투명한 어두운 유리(2026-11-30 '너무 연하다' 의견) */
+    '.rx-door{position:relative;display:flex;flex-direction:column;text-align:left;padding:20px 20px 18px;border-radius:18px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(160deg,rgba(34,38,36,.95),rgba(14,16,15,.95) 62%);-webkit-backdrop-filter:blur(14px) saturate(120%);backdrop-filter:blur(14px) saturate(120%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 34px -20px rgba(0,0,0,.9);color:inherit;transition:border-color .2s,transform .2s,box-shadow .2s}',
+    '.rx-door:hover{border-color:rgba(255,255,255,.28);transform:translateY(-1px)}',
+    '.rx-door.on{border-color:var(--lc);box-shadow:0 0 0 1px color-mix(in srgb,var(--lc) 45%,transparent),inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -20px color-mix(in srgb,var(--lc) 55%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--lc) 24%,#151816),rgba(14,16,15,.96) 72%)}',
     '.rx-door.on::after{content:"";position:absolute;left:50%;bottom:-11px;width:16px;height:16px;margin-left:-8px;transform:rotate(45deg);background:#0d0f0d;border-right:1px solid var(--lc);border-bottom:1px solid var(--lc)}',
-    '.rx-door .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--lc);background:color-mix(in srgb,var(--lc) 12%,transparent);border:1px solid color-mix(in srgb,var(--lc) 28%,transparent)}',
+    '.rx-door .ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--lc);background:color-mix(in srgb,var(--lc) 16%,#121513);border:1px solid color-mix(in srgb,var(--lc) 38%,transparent)}',
     '.rx-door .ic svg{width:21px;height:21px}',
     '.rx-door .nw{position:absolute;right:16px;top:18px;font:700 10px Orbitron,sans-serif;letter-spacing:.06em;color:#0b0b0b;background:var(--lc);padding:3px 7px;border-radius:999px}',
     '.rx-door .tt{margin:16px 0 6px;font-size:17px;font-weight:700;color:#f7f4ee}',
-    '.rx-door .sb{flex:1;font-size:12.8px;line-height:1.55;color:rgba(240,237,230,.68)}',
-    '.rx-door .mt{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.07);font-size:11.5px;color:rgba(240,237,230,.58)}',
+    '.rx-door .sb{flex:1;font-size:12.8px;line-height:1.55;color:rgba(240,237,230,.8)}',
+    '.rx-door .mt{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);font-size:11.5px;color:rgba(240,237,230,.7)}',
     '.rx-dots{display:inline-flex;gap:3px;margin:0 5px;vertical-align:1px}',
     '.rx-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.16)}.rx-dots i.f{background:var(--lc)}',
     /* 갈래 판 */
@@ -127,6 +129,18 @@
     '.rx-yr .yl span b{display:block;font-weight:600;color:rgba(240,237,230,.42);font-size:9.5px}',
     '.rx-why{margin:10px 0 8px;font-size:11.8px;line-height:1.5;color:rgba(240,237,230,.66);flex:1}',
     '.rx-src{margin:0 0 10px;font-size:10.5px;line-height:1.45;color:rgba(240,237,230,.36)}',
+    '.rx-bs{margin:-2px 0 10px}',
+    '.rx-bs summary{display:inline-flex;align-items:center;gap:5px;cursor:pointer;list-style:none;font-size:11px;font-weight:600;color:rgba(240,237,230,.58);padding:2px 0}',
+    '.rx-bs summary::-webkit-details-marker{display:none}',
+    '.rx-bs summary::before{content:"";width:0;height:0;border-left:5px solid var(--lc);border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .15s}',
+    '.rx-bs[open] summary::before{transform:rotate(90deg)}',
+    '.rx-bs summary:hover{color:#f0ede6}',
+    '.rx-bs .bd{display:grid;gap:9px;margin-top:8px;padding:10px 11px;border-radius:10px;background:rgba(0,0,0,.32);border:1px solid rgba(255,255,255,.07);font-size:11px;line-height:1.6;color:rgba(240,237,230,.72);font-variant-numeric:tabular-nums}',
+    '.rx-bs .bd p{margin:0}',
+    '.rx-bs .bd b{color:#f5f2ec;font-weight:600}',
+    '.rx-bs .bd i{font-style:normal;color:rgba(240,237,230,.45)}',
+    '.rx-bs .bd a{color:var(--lc);text-decoration:underline;text-underline-offset:2px}',
+    '.rx-bs .bd .fx{color:#ffd28a}',
     '.rx-who{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 2px}',
     '.rx-who span{min-width:26px;height:26px;padding:0 6px;border-radius:999px;display:inline-grid;place-items:center;font:700 10.5px Orbitron,sans-serif;color:#0b0b0b;background:var(--lc)}',
     '.rx-who span.n{background:transparent;color:var(--lc);border:1px solid var(--lc)}',
@@ -227,9 +241,9 @@
     /* 도구 */
     '.rx-sec{margin-top:90px}',
     '.rx-tools{display:grid;gap:10px}',
-    '.rx-tool{border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025)}',
+    '.rx-tool{border-radius:14px;border:1px solid rgba(255,255,255,.13);background:linear-gradient(160deg,rgba(30,34,32,.93),rgba(14,16,15,.93) 62%);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}',
     '.rx-tool>button.hd{display:flex;align-items:center;gap:16px;width:100%;padding:16px 20px;border:0;background:transparent;color:inherit;text-align:left}',
-    '.rx-tool .tt{font-size:14.5px;font-weight:700;color:#f3f0ea}.rx-tool .ds{font-size:12px;color:rgba(240,237,230,.55);margin-top:3px}',
+    '.rx-tool .tt{font-size:14.5px;font-weight:700;color:#f3f0ea}.rx-tool .ds{font-size:12px;color:rgba(240,237,230,.68);margin-top:3px}',
     '.rx-tool .op{margin-left:auto;font-size:12px;padding:8px 14px;border-radius:9px;border:1px solid rgba(204,255,0,.35);color:#ccff00;white-space:nowrap}',
     '.rx-tool-body{max-height:0;overflow:hidden;transition:max-height .45s ease}',
     '.rx-tool.open .rx-tool-body{max-height:none;overflow:visible}',
@@ -351,12 +365,12 @@
     var p = [];
     if (lane === 'theme'){ p.push('테마 ETF ' + D.THEMES.length + '개'); if (res.ranked) p.push('기준 통과 ' + res.passed.length); if (res.pxAt) p.push('주가 ' + md(res.pxAt) + ' 종가'); }
     else if (lane === 'guru'){ p.push('구루 ' + (res.gurus || 0) + '명의 최신 13F'); if (res.periods){ var ks = Object.keys(res.periods).sort(); if (ks.length) p.push('분기 말 ' + ks[ks.length - 1]); } p.push('통과 ' + (res.passed || []).length); }
-    else { p.push('후보군 ' + res.pool + '개'); if (res.priced != null) p.push('주가 자료 ' + res.priced); p.push('기준 통과 ' + res.passed.length); if (res.pxAt) p.push('주가 ' + md(res.pxAt)); if (res.F) p.push('재무 SEC FY' + res.F.fy + ' · ' + res.F.q.replace('CY', '')); }
+    else { p.push('후보군 ' + res.pool + '개'); if (res.priced != null) p.push('주가 자료 ' + res.priced); p.push('기준 통과 ' + res.passed.length); if (res.pxAt) p.push('주가 ' + md(res.pxAt)); if (res.F) p.push('재무 SEC 회사별 최근 10-K(대부분 FY' + res.F.fy + (res.F.next ? ' · ' + res.F.next + '개사는 FY' + (res.F.fy + 1) : '') + ') · 분기 ' + res.F.q.replace('CY', '')); if (res.niChk && res.niChk.n) p.push('순이익 10-K 대조 ' + (res.niChk.n - res.niChk.fail) + '/' + res.niChk.n); }
     p.push(ago(res.at) + ' 계산');
     return p.join(' · ');
   }
   function warnLine(res){
-    var W2 = { price_partial: '일부 종목의 주가를 받지 못했어요' + (res && res.pxFailed ? '(' + res.pxFailed + '개 · 다시 계산하면 이어 받아요)' : ''), sec_tickers: 'SEC 상장사 목록을 받지 못했어요', sec_forbidden: 'SEC 가 요청을 막았어요 — Worker 설정의 SEC_UA(이름 · 이메일)를 확인해 주세요', sec_partial: 'SEC 재무 자료 일부를 받지 못했어요(다시 계산하면 이어 받아요)', rf: '무위험 금리(FRED)를 받지 못해 샤프 비율은 자료 부족이에요', yq_off: '' };
+    var W2 = { price_partial: '일부 종목의 주가를 받지 못했어요' + (res && res.pxFailed ? '(' + res.pxFailed + '개 · 다시 계산하면 이어 받아요)' : ''), sec_tickers: 'SEC 상장사 목록을 받지 못했어요', sec_forbidden: 'SEC 가 요청을 막았어요 — Worker 설정의 SEC_UA(이름 · 이메일)를 확인해 주세요', sec_partial: 'SEC 재무 자료 일부를 받지 못했어요(다시 계산하면 이어 받아요)', rf: '무위험 금리(FRED)를 받지 못해 샤프 비율은 자료 부족이에요', yq_off: '', ni_unchk: '순이익 일부(' + (res && res.niChk ? res.niChk.fail : 0) + '종목)를 10-K 와 대조하지 못했어요 — 그 카드의 ROE 는 SEC 집계 값(위임장 숫자일 수 있음)이에요 · 다시 계산하면 이어서 확인해요' };
     var w = (res && res.warn || []).map(function(k){ return W2[k]; }).filter(Boolean);
     return w.length ? '<div class="rx-warn">⚠ ' + w.map(esc).join(' · ') + '</div>' : '';
   }
@@ -369,7 +383,7 @@
   }
   function progBox(lane){
     var p = S.prog[lane] || {}, L = D.LANES[lane];
-    var PH = { price: '주가 기록', sec: 'SEC 재무 자료', sec2: '결산일 자기자본', daily: '일봉(200일선)', breadth: '대표 종목 주가' };
+    var PH = { price: '주가 기록', sec: 'SEC 재무 자료', sec2: '결산일 자기자본', ni: '순이익 10-K 원본 대조', daily: '일봉(200일선)', breadth: '대표 종목 주가' };
     var txt = p.ph ? (PH[p.ph] || p.ph) + ' ' + p.d + '/' + p.t + ' 받는 중…' : '준비 중…';
     var w = p.t ? Math.round(p.d / p.t * 100) : 4;
     return '<div class="rx-prog">' + esc(txt) + ' <span style="color:rgba(240,237,230,.42)">처음 한 번은 조금 걸려요 · 다음부터는 저장해 둔 자료로 바로 보여요</span><div class="bar"><i style="width:' + w + '%"></i></div></div>'
@@ -382,8 +396,51 @@
     var a = [];
     if (r.pxT) a.push('주가 Yahoo ' + md(r.pxT));
     if (r.mcapSrc) a.push('시총 ' + (r.mcapSrc.kind === 'yahoo' ? 'Yahoo' : 'SEC 주식 수(' + String(r.mcapSrc.end || '').slice(5).replace('-', '/') + ')×주가'));
-    if (r.fd && (r.fd.src.rev || r.fd.src.roe)) a.push('재무 SEC 10-K' + (r.fd.revMixed ? ' (매출 항목 섞임)' : ''));
+    if (r.fd && (r.fd.src.rev || r.fd.src.roe)) a.push('재무 SEC 10-K' + (r.fd.fyEnd ? '(' + r.fd.fyEnd.slice(0, 7) + ' 결산)' : '') + (r.fd.revMixed ? ' (매출 항목 섞임)' : '') + (r.niUnchk ? ' · 순이익 대조 전' : ''));
     return a.join(' · ');
+  }
+  /* ── 숫자 근거 (접어 둠) — 카드의 숫자를 원본(Yahoo · SEC 공시 원문)과 직접 맞춰 볼 수 있게 계산식 · 기간 · 원문 링크 ── */
+  function mny(v){ if (!isNum(v)) return '—'; var a = Math.abs(v), s = v < 0 ? MINUS : ''; return s + '$' + (a >= 1e7 ? Math.round(a / 1e6).toLocaleString('en-US') + 'M' : Math.round(a).toLocaleString('en-US')); }
+  function shs(n){ if (!isNum(n)) return '—'; return n >= 1e8 ? (n / 1e8).toFixed(2) + '억 주' : Math.round(n / 1e4).toLocaleString('en-US') + '만 주'; }
+  function secA(cik, x, txt){ if (!x || !x.accn || cik == null) return esc(txt); return '<a href="' + esc(D.S.accUrl(cik, x.accn)) + '" target="_blank" rel="noopener">' + esc(txt) + '</a>'; }
+  var NITAG = { NetIncomeLossAvailableToCommonStockholdersBasic: '보통주 귀속 순이익 항목', ProfitLoss: '연결 순이익(비지배지분 없음)', 'ProfitLoss−NCI': '연결 순이익 − 비지배지분' };
+  function growP(nm, v, pair, cik){
+    if (!pair || !pair[0] || !pair[1] || !isNum(v)) return '';
+    return '<p><b>' + esc(nm) + ' ' + pct(v, 1) + '</b> = ' + secA(cik, pair[0], mny(pair[0].v) + '(' + pair[0].end + ')') + ' → ' + secA(cik, pair[1], mny(pair[1].v) + '(' + pair[1].end + ')') + '</p>';
+  }
+  function basisHTML(lane, r){
+    var m = r.m || {}, fd = r.fd || {}, src = fd.src || {}, L = [], cg = r.cagr, cik = r.cik;
+    if (lane === 'comp' && cg && cg.from){
+      L.push('<p><b>5년 연평균 ' + pct(cg.v * 100, 1) + '</b> = ' + cg.from.y + '-' + (cg.from.m < 10 ? '0' : '') + cg.from.m + ' 말 → ' + md(cg.to.t) + ' 수정 종가(배당 재투자 · 분할 반영) · ' + cg.yrs.toFixed(2) + '년'
+        + '<br>누적 ' + pct(cg.cum * 100, 1) + ' = Yahoo ‘5-Year Return’ 기준'
+        + (isNum(cg.pv) ? '<br>배당 빼고 주가만: 연 ' + pct(cg.pv * 100, 1) + '(Yahoo 차트 5Y)' : '') + '</p>');
+    }
+    if (lane === 'comp'){
+      if (src.roe && src.roe[0] && src.roe[1]){
+        var ni = src.roe[0], eq = src.roe[1], chk = fd.niChk && !fd.niChk.none;
+        L.push('<p><b>ROE ' + (isNum(fd.roe) ? (fd.roe * 100).toFixed(1) + '%' : '자기자본 마이너스') + '</b> = 순이익 ' + mny(ni.v) + ' ÷ 자기자본 ' + mny(eq.v) + ' (' + esc(ni.end) + ' 결산)'
+          + '<br>순이익 ' + (chk ? secA(cik, ni, (ni.form || '10-K') + ' ' + (ni.filed || '')) + (NITAG[ni.tag] ? ' · ' + esc(NITAG[ni.tag]) : '') : 'SEC 집계 값(10-K 대조 전)')
+          + ' · 자기자본 ' + secA(cik, eq, (eq.form || '공시') + ' ' + eq.end)
+          + (eq.tag === 'Total−NCI' ? '<br><i>지배주주 자본을 따로 적지 않는 회사라 자본총계 ' + mny(eq.total) + ' − 비지배지분 ' + mny(eq.nci) + '로 계산</i>' : '')
+          + (fd.niWas ? '<br><span class="fx">SEC 집계(frames)에 올라 있던 다른 서류(주로 위임장 DEF 14A)의 숫자 ' + mny(fd.niWas.v) + ' 대신 ' + esc(ni.form || '10-K') + ' 숫자로 계산했어요</span>' : '')
+          + '<br><i>Yahoo ROE(ttm)는 최근 4분기 ÷ 평균 자기자본이라 달라요</i></p>');
+      } else if (fd.niChk && fd.niChk.none) L.push('<p><b>ROE 자료 부족</b> — 10-K 에서 그 해 순이익 항목을 찾지 못했어요(위임장 숫자로는 계산하지 않아요).</p>');
+      L.push(growP('매출 5년 연평균', m.rev5, src.rev5, cik));
+      if (isNum(m.ni5)) L.push(growP('순이익 5년 연평균', m.ni5, src.ni5, cik));
+    } else {
+      L.push(growP('매출 3년 연평균', m.rev3, src.rev3, cik));
+      L.push(growP('최근 분기 매출(전년 동기 대비)', m.revq, src.revq, cik));
+      if (isNum(m.gm) && src.rev) L.push('<p><b>매출총이익률 ' + m.gm.toFixed(1) + '%</b> = ' + (fd.gmCalc ? '(매출 − 매출원가 ' + mny(src.gm && src.gm.v) + ')' : '매출총이익 ' + mny(src.gm && src.gm.v)) + ' ÷ 매출 ' + secA(cik, src.rev, mny(src.rev.v) + '(' + src.rev.end + ')') + '</p>');
+    }
+    var ms = r.mcapSrc;
+    if (ms && isNum(m.mcap)){
+      var mcTxt = ms.kind === 'yahoo' ? 'Yahoo 시가총액(해외 기업 · 주식 비율이 달라 SEC 숫자로 계산하지 않음)'
+        : '주가 ' + esc(px(r.px, r.cur)) + ' × ' + shs(ms.sh) + ' — ' + secA(cik, ms, (ms.kind === 'dei' ? 'SEC 공시 표지 발행주식수 ' : 'SEC 희석 가중평균 주식 수(분기) ') + (ms.end || ''));
+      L.push('<p><b>시가총액 ' + money(m.mcap) + '</b> = ' + mcTxt + '</p>');
+    }
+    L = L.filter(Boolean);
+    if (!L.length) return '';
+    return '<details class="rx-bs"' + (S.bOpen[r.tk] ? ' open' : '') + ' data-tk="' + esc(r.tk) + '"><summary>숫자 근거 · 원문</summary><div class="bd">' + L.join('') + '</div></details>';
   }
   function stockCard(lane, r, opt){
     var L = D.LANES[lane], m = r.m || {}, rows, why = [], tk = r.tk;
@@ -412,6 +469,7 @@
       + (lane === 'comp' && r.years ? yrBars(r.years) : '')
       + '<div class="rx-why">' + esc(why.join(' · ') || ' ') + '</div>'
       + '<div class="rx-src">' + esc(sourceLine(lane, r)) + '</div>'
+      + basisHTML(lane, r)
       + '<div class="rx-btns"><button type="button" class="g" data-act="deep" data-tk="' + esc(tk) + '" data-nm="' + esc(r.name) + '">깊이 보기</button>'
       + '<button type="button" class="p' + (fol ? ' on' : '') + '" data-act="follow" data-tk="' + esc(tk) + '">' + (fol ? '✓ 팔로업 중' : '＋ 팔로업') + '</button></div>'
       + (S.menu === tk ? menuHTML(lane, tk) : '') + '</div>';
@@ -587,7 +645,7 @@
     S.busy[lane] = true; S.prog[lane] = {};
     if (lane === S.lane) renderLane();
     var onProg = function(ph, d, t){ if (seq[lane] !== my) return; S.prog[lane] = { ph: ph, d: d, t: t }; if (lane === S.lane && !S.res[lane]) throttleRender(); };
-    var p = lane === 'theme' ? D.screenThemes(onProg) : lane === 'guru' ? D.screenGuru() : D.screenStocks(lane, onProg);
+    var p = lane === 'theme' ? D.screenThemes(onProg) : lane === 'guru' ? D.screenGuru() : D.screenStocks(lane, onProg, { pins: pins(lane).pin });
     p.then(function(res){
       if (seq[lane] !== my) return;
       S.busy[lane] = false;
@@ -653,6 +711,9 @@
   }
   function rowByTk(lane, tk){ var res = S.res[lane]; if (!res) return null; return (res.rows || []).filter(function(r){ return r.tk === tk; })[0] || null; }
   root.addEventListener('click', function(e){
+    /* 숫자 근거 펼치기 — 클릭하는 순간 기억(펼침은 클릭 처리 뒤에 바뀐다: 지금 open 은 바뀌기 전 값) */
+    var sm = e.target.closest ? e.target.closest('details.rx-bs > summary') : null;
+    if (sm){ var bd = sm.parentNode, bk = bd.getAttribute('data-tk'); if (bd.open) delete S.bOpen[bk]; else S.bOpen[bk] = 1; return; }
     var b = e.target.closest ? e.target.closest('[data-act],[data-lane],[data-mode]') : null;
     if (!b || !root.contains(b)) { if (S.menu){ S.menu = null; renderLane(); } return; }
     if (b.hasAttribute('data-mode')){ setMode(b.getAttribute('data-mode')); return; }
@@ -715,6 +776,8 @@
     if (t.matches && t.matches('.rx-val input')) commitInput(t, true);
   });
   root.addEventListener('input', function(e){ var t = e.target; if (t.matches && t.matches('.rx-val input')) commitInput(t, false); });
+  /* 숫자 근거를 펼친 카드는 다시 그려도 펼친 채로 */
+  root.addEventListener('toggle', function(e){ var t = e.target; if (t && t.matches && t.matches('details.rx-bs')){ var k = t.getAttribute('data-tk'); if (t.open) S.bOpen[k] = 1; else delete S.bOpen[k]; } }, true);
   root.addEventListener('keydown', function(e){ var t = e.target; if (e.key === 'Enter' && t.matches && t.matches('.rx-val input')){ e.preventDefault(); commitInput(t, true); t.blur(); } });
   var inT = 0;
   function commitInput(t, now){

@@ -14,8 +14,10 @@
      · 기간 길이를 확인한다(연간 300~400일 · 분기 70~110일) — fy/fp 칸은 '공시한 해'라 기간 판단에 쓰지 않는다
      · 주당 숫자(EPS · 주식 수)는 주식 분할 전후로 기준이 달라 5년 비교에 쓰지 않는다
      · 시가총액 = 주가 × SEC 발행주식수(분할 뒤면 비율만큼 고침). 10-Q 를 내는 회사만 — ADR(해외 기업)은 주식 비율이 달라 Yahoo 값이 있을 때만
+     · 재무 숫자는 정기 보고서(10-K · 10-Q · 20-F · 40-F)에서만 — 위임장(DEF 14A)의 순이익은 쓰지 않는다 (v2 · 2026-11-30 실제 숫자 대조로 찾음)
+     · 연간 숫자는 회사마다 '가장 최근 10-K' 회계연도 (6 · 9월 결산 회사는 기준 해보다 한 해 뒤일 수 있다 — cfyOf)
    자동 갱신 — 기억(IndexedDB 'nn_rx')에 받은 시각을 같이 적고, 오래되면 다시 받는다
-     월봉 12시간 · 일봉 45분 · 재무 frames 1~2일(옛 기간 14일) · 공시 목록 30분 · 실시간 시세 1분
+     월봉 12시간 · 일봉 45분 · 재무 frames 1~2일(옛 기간 14일) · 순이익 확인 7일(새 10-K 가 나오면 바로) · 공시 목록 30분 · 실시간 시세 1분
    window.__rxData = { … }  (아래 맨 끝)
    로딩: … → nn-masters.js → nn-rx-data.js → nn-research.js → nn-follow.js → nn-notes.js
    ══════════════════════════════════════════════════════════════════ */
@@ -275,7 +277,9 @@
     var tBase = Date.UTC(base.y, base.m, 0) / 1000 + 72000;          /* 그 달 마지막 날 20:00 UTC(≈ 뉴욕 장 마감) */
     var yrs = (last.t - tBase) / (365.25 * 86400);
     if (!(yrs > years - 0.15)) return null;
-    return { v: Math.pow(last.a / base.a, 1 / yrs) - 1, yrs: yrs, from: { y: base.y, m: base.m, a: base.a }, to: { t: last.t, a: last.a } };
+    /* pv: 배당을 뺀 주가만(Yahoo 차트 · 분할만 반영한 종가) — 비교용 */
+    var pv = (base.c > 0 && last.c > 0) ? Math.pow(last.c / base.c, 1 / yrs) - 1 : null;
+    return { v: Math.pow(last.a / base.a, 1 / yrs) - 1, pv: pv, cum: last.a / base.a - 1, yrs: yrs, from: { y: base.y, m: base.m, a: base.a, c: base.c }, to: { t: last.t, a: last.a, c: last.c } };
   };
   /* 달력 연도 수익률(12월 말 → 12월 말) */
   M.calYears = function(ms, lastY, n){
@@ -439,6 +443,12 @@
   var REV = ['Revenues', 'RevenueFromContractWithCustomerExcludingAssessedTax', 'RevenueFromContractWithCustomerIncludingAssessedTax'];
   var CAPEX = ['PaymentsToAcquirePropertyPlantAndEquipment', 'PaymentsToAcquireProductiveAssets'];
   S.REV = REV;
+  /* 정기 보고서(사업 · 분기 보고서와 그 정정) — 재무 숫자는 이 서류에서만 쓴다.
+     위임장(DEF 14A · DEF 14C)의 '보수와 성과' 표도 순이익을 XBRL 로 적는데, 10-K 보다 늦게 내서 SEC 가 '가장 나중 숫자'로 고른다.
+     대개 10-K 와 같지만(반올림), 비지배지분이 있는 회사는 연결 순이익을 적어 크게 다르다(2026-11-30 확인: LNG 2025 — 10-K 53.3억 달러 · 위임장 67.9억).
+     8-K(사업부 재작성 등)도 빼고 원래 공시 숫자를 쓴다 */
+  var PERIODIC = /^(10-K|10-Q|10-KT|10-QT|20-F|40-F|6-K)(\/A)?$/;
+  S.PERIODIC = PERIODIC;
 
   /* SEC 상장사 목록: 티커 → [CIK, 이름] — 7일 기억 */
   function tickerMap(){
@@ -503,10 +513,13 @@
   };
   function capexOf(F, per, cik, ref){ for (var k = 0; k < CAPEX.length; k++){ var x = fv(F, CAPEX[k], per, cik); if (x && (!ref || sameEnd(x, ref))) return x; } return null; }
 
-  /* 기준에 필요한 frames 목록 */
+  /* 기준에 필요한 frames 목록 — 연간 기간은 한 해 뒤 것도 같이 받는다(회사마다 최근 회계연도가 한 해 뒤일 수 있어서 — cfyOf) */
   function framesFor(needs, ctx){
     var fy = ctx.fy, Q = ctx.Q, Qp = ctx.Qp, Q4 = ctx.Q4, L = [];
-    function add(tag, per, unit, tx){ L.push(fr(tag, per, unit, tx)); }
+    function add(tag, per, unit, tx){
+      L.push(fr(tag, per, unit, tx));
+      if (/^CY\d{4}$/.test(per)) L.push(fr(tag, S.perA(parseInt(per.slice(2), 10) + 1), unit, tx));
+    }
     function revA(y){ REV.forEach(function(t){ add(t, S.perA(y)); }); }
     function revQ(q){ REV.forEach(function(t){ add(t, S.perQ(q)); }); }
     var y;
@@ -533,17 +546,46 @@
     var seen = {};
     return L.filter(function(f){ var k = fid(f); if (seen[k]) return false; seen[k] = 1; return true; });
   }
-  /* ROE 의 자기자본 — 각 회사의 결산일(순이익 기간 끝)에 가장 가까운 분기 시점 frames 만 받는다 */
-  function roeEqFrames(F, ciks, fy){
-    var ni = F['us-gaap/NetIncomeLoss/USD/' + S.perA(fy)], set = {};
-    if (!ni) return [];
-    ciks.forEach(function(c){ var x = ni.by[c]; if (!x || !x[1]) return; var q = S.nearestQ(x[1]); if (q) set[S.perI(q)] = 1; });
+  /* 회사별 '최근 회계연도' — 기준 해(fy) 다음 해 frames 에 연간 숫자가 있으면(6월 · 9월 결산처럼 다음 10-K 를 이미 낸 회사) 그 해를 쓴다.
+     SEC 는 연간 숫자를 가장 가까운 달력 연도에 묶는다 — 2025-07-01~2026-06-30 → CY2026 · 2025-10-01~2026-09-30 → CY2026 (2026-11-30 PH · COR 로 확인).
+     1~3월에는 12월 결산 회사도 10-K 를 내는 대로 새 해로 넘어간다 */
+  var ANCHOR = REV.concat(['NetCashProvidedByUsedInOperatingActivities', 'OperatingIncomeLoss', 'GrossProfit', 'NetIncomeLoss']);
+  function cfyOf(F, cik, fy){
+    var nx = S.perA(fy + 1);
+    for (var i = 0; i < ANCHOR.length; i++){
+      var a = fv(F, ANCHOR[i], nx, cik);
+      if (!a) continue;
+      var b = fv(F, ANCHOR[i], S.perA(fy), cik);
+      if (!b || a.end > b.end) return fy + 1;
+    }
+    return fy;
+  }
+  /* 회사의 최근 회계연도 끝날 — 매출 · 순이익 · 영업현금흐름 가운데 있는 것 */
+  function fyEndOf(F, cik, fy){
+    var p = S.perA(fy), tags = REV.concat(['NetIncomeLoss', 'NetCashProvidedByUsedInOperatingActivities', 'OperatingIncomeLoss']);
+    for (var i = 0; i < tags.length; i++){ var x = fv(F, tags[i], p, cik); if (x && x.end) return x.end; }
+    return '';
+  }
+  /* ROE 의 자기자본 — 각 회사의 결산일에 가장 가까운 분기 시점 frames 만 받는다 (세 번째 인자: ctx 또는 기준 해 숫자) */
+  function roeEqFrames(F, ciks, ctx){
+    var fy0 = typeof ctx === 'number' ? ctx : ctx.fy, set = {};
+    ciks.forEach(function(c){
+      var end = fyEndOf(F, c, cfyOf(F, c, fy0));
+      if (!end) return;
+      var q = S.nearestQ(end); if (q) set[S.perI(q)] = 1;
+    });
     return Object.keys(set).map(function(p){ return fr('StockholdersEquity', p); });
+  }
+  /* 결산일의 자기자본(frames) — 끝날이 ±7일 안일 때만 */
+  function eqAt(F, cik, end){
+    var q = S.nearestQ(end), eq = q ? fv(F, 'StockholdersEquity', S.perI(q), cik) : null;
+    return (eq && Math.abs(S.days(eq.end, end)) <= 7) ? eq : null;
   }
 
   /* 한 회사의 재무 지표 (frames 에서) — 값마다 근거(항목 · 기간 · 공시번호)를 같이 */
   function fundOne(F, cik, needs, ctx){
-    var o = { src: {} }, fy = ctx.fy, rp = null, R = function(){ return null; }, y;
+    var o = { src: {} }, fy = cfyOf(F, cik, ctx.fy), rp = null, R = function(){ return null; }, y;
+    o.fy = fy; o.fyEnd = fyEndOf(F, cik, fy);
     var wantRev = needs.rev5 || needs.rev3 || needs.streak || needs.accel || needs.r40 || needs.psr || needs.gm || needs.opm || needs.opmup;
     if (wantRev){
       var pers = []; for (y = fy - 5; y <= fy; y++) pers.push(S.perA(y));
@@ -587,18 +629,17 @@
         if (oi0 && r0 && r0.v > 0 && sameEnd(oi0, r0)){ o.opm0 = oi0.v / r0.v; o.opmup = o.opm > o.opm0; }
       }
     }
+    /* 순이익(ROE · 순이익 5년) — frames 값은 위임장 숫자일 수 있어 '미리 보기'다. 후보는 screenStocks 가 정기 보고서 숫자로 다시 계산한다(niVerify) */
+    if (needs.ni5 || needs.roe) o.niF = fv(F, 'NetIncomeLoss', S.perA(fy), cik);
     if (needs.ni5){
-      var n1 = fv(F, 'NetIncomeLoss', S.perA(fy), cik), n0 = fv(F, 'NetIncomeLoss', S.perA(fy - 5), cik);
+      var n1 = o.niF, n0 = fv(F, 'NetIncomeLoss', S.perA(fy - 5), cik);
       o.ni5 = S.cagrF(n0, n1);
       if (n1 && n0 && (n0.v <= 0 || n1.v <= 0)) o.ni5Neg = 1;
       if (o.ni5 != null) o.src.ni5 = [n0, n1];
     }
     if (needs.roe){
-      var ni = fv(F, 'NetIncomeLoss', S.perA(fy), cik);
-      if (ni){
-        var q = S.nearestQ(ni.end), eq = q ? fv(F, 'StockholdersEquity', S.perI(q), cik) : null;
-        if (eq && Math.abs(S.days(eq.end, ni.end)) <= 7){ if (eq.v > 0) o.roe = ni.v / eq.v; else o.roeNeg = 1; o.src.roe = [ni, eq]; }
-      }
+      var ni = o.niF, eq = ni ? eqAt(F, cik, ni.end) : null;
+      if (ni && eq){ if (eq.v > 0) o.roe = ni.v / eq.v; else o.roeNeg = 1; o.src.roe = [ni, eq]; }
     }
     if (needs.fcf5){
       var pos = 0, have = 0;
@@ -661,6 +702,118 @@
     return { v: b.v / a.v - 1 };
   };
   function addDays(ds, n){ var t = Date.parse(ds + 'T00:00:00Z') + n * DAY; var d = new Date(t); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+  function addYears(ds, n){ var y = parseInt(ds.slice(0, 4), 10) + n, md = ds.slice(5); if (md === '02-29') md = '02-28'; return y + '-' + md; }
+
+  /* ════════ 순이익 다시 확인 — 회사 하나의 항목 하나(companyconcept) · 정기 보고서 숫자만 ════════
+     frames 에는 서류 종류가 없어서, 순이익을 쓰는 후보는 회사별 원본으로 다시 확인한다.
+     2026-11-30 표본 25개사 · 2020~2026: frames 순이익의 약 40% 가 위임장(DEF 14A · DEF 14C)에서 왔다 */
+  function conceptA(cik, tag, key){
+    return cached('cc1:' + S.cik10(cik) + ':' + tag + ':' + key, 7 * DAY, function(){
+      return limS(function(){ return getJSON(W() + '/sec?p=' + encodeURIComponent('api/xbrl/companyconcept/CIK' + S.cik10(cik) + '/us-gaap/' + tag + '.json'), 30000); })
+        .then(function(j){
+          var u = (j && j.units && j.units.USD) || [], a = [];
+          if (!j || !j.units) throw new Error('concept_format');
+          u.forEach(function(x){
+            if (!x || !isNum(x.val) || !x.end || !PERIODIC.test(String(x.form || ''))) return;
+            if (x.start){ var d = S.days(x.start, x.end); if (d < 340 || d > 390) return; }      /* 연간(52 · 53주 포함)과 시점 값만 */
+            a.push([x.start || '', x.end, x.val, x.form, x.filed || '', x.accn || '']);
+          });
+          return { a: a };
+        }, function(e){ if (e && e.status === 404) return { a: [], none: 1 }; throw e; });   /* 그 항목을 한 번도 안 쓴 회사 */
+    });
+  }
+  /* 끝날이 ±tol 일 안인 값 가운데 가장 나중에 낸 정기 보고서 것 (inst: 시점 값) */
+  function pickA(c, end, tol, inst){
+    var best = null;
+    ((c && c.a) || []).forEach(function(x){
+      if (inst ? x[0] : !x[0]) return;
+      if (Math.abs(S.days(x[1], end)) > tol) return;
+      if (!best || x[4] > best[4]) best = x;
+    });
+    return best ? { start: best[0], end: best[1], v: best[2], form: best[3], filed: best[4], accn: best[5] } : null;
+  }
+  /* 한 회사의 순이익(지배주주) — 회계연도 끝 end(± 7일) · back 년 전(± 12일, 52 · 53주 회계연도)
+     항목 순서: NetIncomeLoss → NetIncomeLossAvailableToCommonStockholdersBasic(보통주 귀속 — 10-K 에 이것만 적는 회사, 예: PH)
+               → ProfitLoss(연결) − 비지배지분 순이익(비지배지분 항목이 아예 없는 회사면 그대로) */
+  function niAt(cik, end, back){
+    var out = { cur: null, base: null, tried: [] }, key = end, bEnd = back ? addYears(end, -back) : '';
+    var tags = ['NetIncomeLoss', 'NetIncomeLossAvailableToCommonStockholdersBasic'], i = 0;
+    function step(){
+      if (i >= tags.length || (out.cur && (!back || out.base))) return Promise.resolve();
+      var tag = tags[i++];
+      out.tried.push(tag);
+      return conceptA(cik, tag, key).then(function(c){
+        if (!out.cur){ var x = pickA(c, end, 7); if (x){ x.tag = tag; out.cur = x; } }
+        if (back && !out.base){ var b = pickA(c, bEnd, 12); if (b){ b.tag = tag; out.base = b; } }
+        return step();
+      });
+    }
+    return step().then(function(){
+      if (out.cur) return out;
+      out.tried.push('ProfitLoss');
+      return Promise.all([conceptA(cik, 'ProfitLoss', key), conceptA(cik, 'NetIncomeLossAttributableToNoncontrollingInterest', key)]).then(function(r){
+        var pl = pickA(r[0], end, 7);
+        if (!pl) return out;
+        if (r[1].none){ pl.tag = 'ProfitLoss'; out.cur = pl; return out; }
+        var nci = pickA(r[1], end, 7);
+        if (nci){ pl.v = pl.v - nci.v; pl.tag = 'ProfitLoss−NCI'; pl.nci = nci.v; out.cur = pl; }
+        return out;
+      });
+    });
+  }
+  /* 결산일 자기자본(지배주주) — frames 에 없을 때: StockholdersEquity → 자본총계 − 비지배지분.
+     지배주주 자본을 따로 적지 않고 자본총계만 적는 회사가 있다(2026-11-30 확인: CAT · PG · UNH · V).
+     그날 비지배지분(MinorityInterest) 숫자가 없으면 비지배지분이 없는 회사로 본다(연결 재무상태표에 따로 적어야 하는 항목) */
+  function eqFromConcepts(cik, end, key){
+    return conceptA(cik, 'StockholdersEquity', key).then(function(c){
+      var e = pickA(c, end, 7, true);
+      if (e){ e.tag = 'StockholdersEquity'; return e; }
+      return Promise.all([conceptA(cik, 'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest', key), conceptA(cik, 'MinorityInterest', key)]).then(function(r){
+        var t = pickA(r[0], end, 7, true);
+        if (!t) return null;
+        var mi = pickA(r[1], end, 7, true);
+        t.total = t.v; t.nci = mi ? mi.v : 0; t.v = t.total - t.nci; t.tag = 'Total−NCI';
+        return t;
+      });
+    });
+  }
+  /* 후보들의 순이익을 다시 확인하고 ROE · 순이익 5년을 고친다 → { n, fixed, fail, miss } */
+  function niVerify(rows, F, needs, onProg){
+    var st = { n: rows.length, fixed: 0, fail: 0, miss: 0 }, done = 0;
+    if (onProg) onProg(0, rows.length);
+    return Promise.all(rows.map(function(row){
+      var fd = row.fd, end = fd && fd.fyEnd;
+      var fin = function(){ done++; if (onProg) onProg(done, rows.length); };
+      if (!end){ fin(); return null; }
+      return niAt(row.cik, end, needs.ni5 ? 5 : 0).then(function(r){
+        var ni = r.cur, was = fd.niF ? fd.niF.v : null;
+        fd.niChk = ni || { none: 1, tried: r.tried };
+        if (!ni){
+          /* 정기 보고서에서 그 해 순이익을 찾지 못함 — 위임장 숫자로는 계산하지 않는다(자료 부족) */
+          st.miss++;
+          fd.roe = null; fd.roeNeg = 0; fd.src.roe = null; fd.ni5 = null; fd.ni5Neg = 0; fd.src.ni5 = null;
+          return;
+        }
+        if (was != null && Math.abs(ni.v - was) > Math.max(5e5, Math.abs(was) * 0.005)){ fd.niWas = fd.niF; st.fixed++; }
+        if (needs.ni5){
+          var b = r.base;
+          fd.ni5 = S.cagrF(b, ni); fd.ni5Neg = (b && (b.v <= 0 || ni.v <= 0)) ? 1 : 0;
+          fd.src.ni5 = fd.ni5 != null ? [b, ni] : null;
+        }
+        if (needs.roe){
+          var setRoe = function(e){
+            fd.roe = null; fd.roeNeg = 0; fd.src.roe = null;
+            if (!e) return;
+            if (e.v > 0) fd.roe = ni.v / e.v; else fd.roeNeg = 1;
+            fd.src.roe = [ni, e];
+          };
+          var eq = eqAt(F, row.cik, ni.end);
+          if (eq) setRoe(eq);
+          else return eqFromConcepts(row.cik, ni.end, end).then(setRoe, function(){ setRoe(null); });
+        }
+      }).then(fin, function(){ row.niUnchk = 1; st.fail++; fin(); });   /* 못 받음 — frames 값(대개 10-K 와 같음)을 두고 표시만 */
+    })).then(function(){ return st; });
+  }
 
   /* 무위험 금리(월) — FRED TB3MS(3개월 국채 월평균, 연 %). Worker /fred 가 FRED 에 막히면 null */
   function rfMonthly(){
@@ -681,7 +834,7 @@
   var CRIT = {
     comp: [
       { id: 'cagr5', g: '주가 흐름', nm: '5년 연평균 수익률 (CAGR)', op: '>=', v: 8, unit: '%', step: 1, min: -50, max: 100, on: 1, src: 'Yahoo 수정 주가',
-        w: '5년 전 그달 말 주가가 지금 주가가 되기까지 매년 같은 비율로 올랐다고 볼 때의 연 수익률이에요. 배당을 재투자하고 분할을 반영한 수정 주가로, 실제 날수로 나눠 계산해요.',
+        w: '5년 전 그달 말 주가가 지금 주가가 되기까지 매년 같은 비율로 올랐다고 볼 때의 연 수익률이에요. 배당을 재투자하고 분할을 반영한 수정 주가로, 실제 날수로 나눠 계산해요. Yahoo 종목 화면의 ‘5-Year Return’(배당 포함 누적)을 연 단위로 바꾼 것과 같은 기준이에요(카드의 ‘숫자 근거’에 누적 값도 있어요).',
         y: '복리의 속도예요. 72의 법칙으로 연 8%면 약 9년, 연 12%면 약 6년에 두 배가 돼요. 미국 S&P 500의 장기 연평균(배당 포함)은 10% 안팎이에요.',
         n: '시작 · 끝 시점에 따라 크게 달라져요. 연도별 수익률과 함께 보세요.' },
       { id: 'upy', g: '주가 흐름', nm: '상승한 해', op: '>=', v: 4, unit: '년', tpl: '최근 5년 중 {v}년 이상', step: 1, min: 0, max: 5, on: 1, src: 'Yahoo 수정 주가',
@@ -708,14 +861,14 @@
         w: '5년 전 회계연도 → 최근 회계연도 매출의 연평균 증가율이에요. SEC 공시(10-K) 원본 숫자로, 정정된 숫자가 있으면 가장 나중 것을 써요.',
         y: '주가 상승이 실제 사업 성장에 근거하는지 확인해요. 매출 없이 오른 주가는 되돌림 위험이 커요.',
         n: '인수합병으로 매출이 한 번에 커진 해가 있으면 실제보다 높게 나와요. 해외 기업(20-F)은 SEC 에 달러 숫자가 없어 자료 부족으로 빠져요.' },
-      { id: 'ni5', g: '성장', nm: '순이익 5년 연평균 성장률', op: '>=', v: 7, unit: '%', step: 1, min: -50, max: 200, on: 0, need: ['ni5'], src: 'SEC XBRL',
-        w: '5년 전 회계연도 → 최근 회계연도 순이익(지배주주)의 연평균 증가율이에요.',
+      { id: 'ni5', g: '성장', nm: '순이익 5년 연평균 성장률', op: '>=', v: 7, unit: '%', step: 1, min: -50, max: 200, on: 0, need: ['ni5'], src: 'SEC 10-K 원본(XBRL) — 후보마다 회사별 원본으로 다시 확인',
+        w: '5년 전 회계연도 → 최근 회계연도 순이익(지배주주)의 연평균 증가율이에요. 순이익은 10-K 숫자만 써요(위임장 숫자는 쓰지 않음).',
         y: '장기적으로 주가는 이익이 커지는 속도를 따라가는 경향이 있어요. 주당이익(EPS)은 그사이 주식 분할이 있으면 공시마다 기준이 달라져 순이익으로 재요.',
         n: '시작 해나 끝 해에 적자면 계산하지 않아요(자료 부족).' },
-      { id: 'roe', g: '수익성', nm: 'ROE (자기자본이익률)', op: '>=', v: 15, unit: '%', step: 1, min: -50, max: 200, on: 1, need: ['roe'], src: 'SEC XBRL',
-        w: '최근 회계연도 순이익 ÷ 그해 결산일의 자기자본(지배주주)이에요. 주주 돈 100원으로 1년에 몇 원을 벌었는지예요.',
+      { id: 'roe', g: '수익성', nm: 'ROE (자기자본이익률)', op: '>=', v: 15, unit: '%', step: 1, min: -50, max: 200, on: 1, need: ['roe'], src: 'SEC 10-K 원본(XBRL) — 후보마다 회사별 원본으로 다시 확인',
+        w: '최근 회계연도 순이익 ÷ 그해 결산일의 자기자본(지배주주)이에요. 주주 돈 100원으로 1년에 몇 원을 벌었는지예요. 회사마다 가장 최근 10-K 의 숫자예요(6 · 9월 결산 회사는 올해 낸 10-K).',
         y: '높은 ROE가 오래 유지되면 경쟁 우위(해자)의 흔적이에요. 워런 버핏이 중시하는 지표로 잘 알려져 있어요.',
-        n: '부채가 많거나 자사주 매입으로 자기자본이 줄면 부풀려져요. 자기자본이 마이너스면 계산하지 않아요.' },
+        n: '부채가 많거나 자사주 매입으로 자기자본이 줄면 부풀려져요. 자기자본이 마이너스면 계산하지 않아요. Yahoo 의 ROE(ttm)는 최근 4분기 순이익 ÷ 평균 자기자본이라 이 숫자와 달라요.' },
       { id: 'opm', g: '수익성', nm: '영업이익률', op: '>=', v: 15, unit: '%', step: 1, min: -100, max: 100, on: 0, need: ['opm'], src: 'SEC XBRL',
         w: '최근 회계연도 영업이익 ÷ 매출이에요. 본업에서 남기는 비율이에요.',
         y: '원가가 올라도 값을 올릴 수 있는 힘(가격결정력)과 비용 통제력을 보여 줘요.',
@@ -982,7 +1135,7 @@
           row.px = lp.c; row.pxT = lp.t; row.cur = (s.meta && s.meta.cur) || 'USD';
           if (lp.t > pxMax) pxMax = lp.t;
           var ms = M.months(s), m = row.m;
-          var cg = M.cagrM(ms, 5, lp); m.cagr5 = cg ? cg.v * 100 : null; row.cagrFrom = cg ? cg.from : null;
+          var cg = M.cagrM(ms, 5, lp); m.cagr5 = cg ? cg.v * 100 : null; row.cagrFrom = cg ? cg.from : null; row.cagr = cg;
           row.years = M.calYears(ms, lastY, 5);
           var ups = row.years.filter(function(x){ return x.r != null; });
           m.upy = ups.length === 5 ? ups.filter(function(x){ return x.r > 0; }).length : null;
@@ -1013,8 +1166,7 @@
         return yqFill(res.rows.filter(function(r){ return !r.noPx && r.m.mcap == null; }), warn);
       }).then(function(){
         /* 기준 판단 (일봉이 필요한 기준은 뒤에서) */
-        var dailyC = C.filter(function(c){ return c.daily && on(c.id); });
-        res.rows.forEach(function(row){
+        var evalRow = function(row){
           if (row.noPx){ row.pass = false; return; }
           row.fails = []; row.nas = [];
           C.forEach(function(c){
@@ -1024,7 +1176,28 @@
             else if (r === null) row.nas.push(c.id);
           });
           row.pass = !row.fails.length && !row.nas.length;
+        };
+        res.rows.forEach(evalRow);
+        if (!(needs.roe || needs.ni5)) return;
+        /* 순이익을 쓰는 지표(ROE · 순이익 5년)는 후보만 정기 보고서 숫자로 다시 계산 — 후보: 순이익 밖의 기준은 모두 통과 + 고정한 종목 */
+        var NIC = { roe: 1, ni5: 1 }, pinned = {};
+        (opts.pins || []).forEach(function(t){ pinned[t] = 1; });
+        var cand = res.rows.filter(function(row){
+          if (row.noPx || row.cik == null || !row.fd) return false;
+          return pinned[row.tk] || row.fails.concat(row.nas).every(function(id){ return NIC[id]; });
         });
+        return niVerify(cand, F, needs, function(d, t){ prog('ni', d, t); }).then(function(st){
+          res.niChk = st;
+          if (st.fail) warn.push('ni_unchk');
+          cand.forEach(function(row){
+            var fd = row.fd, m = row.m;
+            m.roe = fd.roe != null ? fd.roe * 100 : null;
+            m.ni5 = fd.ni5 != null ? fd.ni5 * 100 : null;
+            evalRow(row);
+          });
+        });
+      }).then(function(){
+        var dailyC = C.filter(function(c){ return c.daily && on(c.id); });
         if (!dailyC.length) return;
         var cand = res.rows.filter(function(r){ return r.pass; }).map(function(r){ return r.tk; });
         return hist(cand, '1y', '1d', 45 * 60e3, function(d, t){ prog('daily', d, t); }).then(function(DH){
@@ -1049,7 +1222,7 @@
         res.passed = res.rows.filter(function(r){ return r.pass; });
         sortRows(lane, res.passed, cs._sort);
         res.sort = cs._sort;
-        res.F = { fy: ctx.fy, q: S.perQ(ctx.Q) };
+        res.F = { fy: ctx.fy, q: S.perQ(ctx.Q), next: res.rows.filter(function(r){ return r.fd && r.fd.fy > ctx.fy; }).length };   /* next: 다음 해 10-K 를 이미 낸 회사 수 */
         return res;
       });
     });
@@ -1284,7 +1457,7 @@
     { id: 'rev', nm: '매출', us: REV.concat(['SalesRevenueNet', 'RevenuesNetOfInterestExpense']), ifrs: ['Revenue', 'RevenueFromContractsWithCustomers'], kind: 'flow' },
     { id: 'gp', nm: '매출총이익', us: ['GrossProfit'], ifrs: ['GrossProfit'], kind: 'flow' },
     { id: 'oi', nm: '영업이익', us: ['OperatingIncomeLoss'], ifrs: ['ProfitLossFromOperatingActivities'], kind: 'flow' },
-    { id: 'ni', nm: '순이익', us: ['NetIncomeLoss'], ifrs: ['ProfitLossAttributableToOwnersOfParent', 'ProfitLoss'], kind: 'flow' },
+    { id: 'ni', nm: '순이익', us: ['NetIncomeLoss', 'NetIncomeLossAvailableToCommonStockholdersBasic'], ifrs: ['ProfitLossAttributableToOwnersOfParent', 'ProfitLoss'], kind: 'flow' },
     { id: 'eps', nm: 'EPS (희석)', us: ['EarningsPerShareDiluted'], ifrs: ['DilutedEarningsLossPerShare'], kind: 'flow', perShare: 1, noDerive: 1 },
     { id: 'ocf', nm: '영업현금흐름', us: ['NetCashProvidedByUsedInOperatingActivities'], ifrs: ['CashFlowsFromUsedInOperatingActivities'], kind: 'flow' },
     { id: 'capex', nm: '설비투자', us: CAPEX, ifrs: ['PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities', 'PurchaseOfPropertyPlantAndEquipment'], kind: 'flow' },
@@ -1301,11 +1474,12 @@
     if (keys.indexOf('USD') >= 0) return 'USD';
     return keys.filter(function(k){ return /^[A-Z]{3}$/.test(k); })[0] || null;
   }
-  /* 한 항목의 사실들 → 기간별(시작|끝) 하나로: 가장 늦게 공시한 값 */
+  /* 한 항목의 사실들 → 기간별(시작|끝) 하나로: 가장 늦게 공시한 정기 보고서 값(위임장 · 8-K 는 뺀다 — PERIODIC) */
   function dedupe(arr){
     var by = {};
     (arr || []).forEach(function(f){
       if (!f || !isNum(f.val) || !f.end) return;
+      if (f.form && !PERIODIC.test(String(f.form))) return;
       var k = (f.start || '') + '|' + f.end, o = by[k];
       if (!o || String(f.filed || '') > String(o.filed || '')) by[k] = f;
     });
@@ -1454,10 +1628,11 @@
   }
 
   root.__rxData = {
-    v: 1, W: W, probe: probe, hist: hist, normSeries: normSeries, M: M, S: S, CRIT: CRIT, LANES: LANES, THEMES: THEMES,
+    v: 2, W: W, probe: probe, hist: hist, normSeries: normSeries, M: M, S: S, CRIT: CRIT, LANES: LANES, THEMES: THEMES,
     critState: critState, critSave: critSave, critPass: critPass, universe: universe, metricVal: metricVal, sortRows: sortRows,
     screenStocks: screenStocks, screenThemes: screenThemes, screenGuru: screenGuru, markNew: markNew,
-    tickerMap: tickerMap, cikOf: cikOf, frames: { load: loadFrame, list: framesFor, one: fundOne, fv: fv, revPick: revPick, roeEq: roeEqFrames },
+    tickerMap: tickerMap, cikOf: cikOf, frames: { load: loadFrame, list: framesFor, one: fundOne, fv: fv, revPick: revPick, roeEq: roeEqFrames, cfy: cfyOf, fyEnd: fyEndOf, eqAt: eqAt },
+    niAt: niAt, niVerify: niVerify, conceptA: conceptA,
     quotes: quotes, finData: finData, finTables: finTables, finGet: finGet, submissions: submissions, fyLabel: fyLabel, filingsOf: filingsOf, nextEarnEstimate: nextEarnEstimate,
     news: news, yq: yq, yh: yh, chart: chart, chartSym: chartSym, holdingsFor: holdingsFor, cachedAt: cachedAt, ctxNow: ctxNow, lsGet: lsGet, lsSet: lsSet, _cset: cset, _cget: cget, _mem: MEM
   };

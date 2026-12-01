@@ -7908,7 +7908,10 @@ window.__nnGoWatchlist = function(){
     {g:'THESIS', k:'thTag', lb:'주제 패널',        sel:'.th-tagbox',       rgb:'0,0,0',    def:.55},
     {g:'PORTFOLIO', k:'holdItem', lb:'보유 종목 타일', sel:'.hold-item',   rgb:'30,22,40', def:.55},
     {g:'KNOWLEDGE', k:'edMain', lb:'노트 편집 패널', sel:'.editor-main',   rgb:'255,255,255', def:1},
-    {g:'KNOWLEDGE', k:'edSide', lb:'노트 목록 패널', sel:'.editor-sidebar',rgb:'255,255,255', def:.015}
+    {g:'KNOWLEDGE', k:'edSide', lb:'노트 목록 패널', sel:'.editor-sidebar',rgb:'255,255,255', def:.015},
+    /* 2026-11-30: 리서치 갈래 패널(꾸준한 복리형 등 4개)과 직접 찾기 도구 — 기본을 거의 불투명하게(nn-research.js v2), 여기서 더 조절 */
+    {g:'RESEARCH', k:'rxDoor', lb:'갈래 패널 4개 (꾸준한 복리형 등)', sel:'.rx-door:not(.on)', rgb:'16,18,17', def:.95},
+    {g:'RESEARCH', k:'rxTool', lb:'직접 찾기 도구', sel:'.rx-tool', rgb:'16,18,17', def:.93}
   ];
 
   function load(){
