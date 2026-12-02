@@ -130,6 +130,12 @@
   '  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
   '.ddrv-days{font-family:\'Pretendard\',sans-serif;font-size:10.5px;font-weight:700;flex-shrink:0;',
   '  border-radius:8px;padding:3px 8px;line-height:1;border:1px solid}',
+  '.ddrv-ck{flex-shrink:0;cursor:pointer;font-family:\'Pretendard\',sans-serif;font-size:10.5px;font-weight:700;line-height:1;',
+  '  padding:5px 10px;border-radius:999px;border:1px solid rgba(232,196,126,.55);background:rgba(232,196,126,.1);color:#ecd29a;',
+  '  transition:background-color .15s,color .15s,border-color .15s}',
+  '.ddrv-ck:hover{background:#e8c47e;border-color:#e8c47e;color:#1a140a}',
+  'html.nn-bgmode-hero:not(.nn-bgscroll-dark) .ddrv-ck{border-color:rgba(138,106,36,.5)!important;background:transparent!important;color:var(--lp-brass,#8A6A24)!important}',
+  'html.nn-bgmode-hero:not(.nn-bgscroll-dark) .ddrv-ck:hover{background:var(--lp-brass,#8A6A24)!important;color:#fff!important}',
   '.ddrv-more{font-family:\'Pretendard\',sans-serif;font-size:11px;color:rgba(255,255,255,.42);',
   '  background:transparent;border:0;cursor:pointer;padding:8px 4px 2px;text-align:left;width:100%}',
   '.ddrv-more:hover{color:#e0c389}',
@@ -221,6 +227,7 @@
         +   '<span class="ddrv-t">' + esc(x.title) + '</span>'
         +   (x.sub ? '<span class="ddrv-s">' + esc(x.sub) + '</span>' : '')
         + '</span>'
+        + (x.kind === 'thesis' ? '<button type="button" class="ddrv-ck" data-ck="' + esc(x.id) + '" title="이 자리에서 ‘이러면 판다’ 조건을 살피고 다음 점검일을 잡습니다">30초 점검</button>' : '')
         + '<span class="ddrv-days" style="color:' + t.c + ';border-color:' + t.c + '55;background:' + t.c + '14">'
         +   esc(t.lb) + '</span>'
         + '</div>';
@@ -231,13 +238,16 @@
       var more = document.createElement('button');
       more.type = 'button';
       more.className = 'ddrv-more';
-      more.textContent = '외 ' + rest + '건 더 — CONVICTION · JOURNAL 에서 보기';
+      more.textContent = '외 ' + rest + '건 더 — 종목 카드 · JOURNAL 에서 보기';
       more.onclick = function(){ go(list[MAX].kind, list[MAX].id); };
       host.appendChild(more);
     }
 
     host.querySelectorAll('.ddrv-item').forEach(function(row){
-      row.onclick = function(){
+      row.onclick = function(e){
+        /* 논거 줄의 [30초 점검] — 화면을 옮기지 않고 그 자리에서 점검 창 (2026-12-01) */
+        var ck = e && e.target && e.target.closest ? e.target.closest('.ddrv-ck') : null;
+        if(ck){ e.stopPropagation(); if(window.__nnConvCheck) window.__nnConvCheck(ck.getAttribute('data-ck')); return; }
         go(row.getAttribute('data-kind'), row.getAttribute('data-id'));
       };
     });
@@ -285,6 +295,8 @@
     hookSwitch();
     render();
     [900, 2600, 4200].forEach(function(ms){ setTimeout(render, ms); });
+    /* 논거를 점검 · 고치면 바로 다시 센다 (2026-12-01 — 30초 점검 뒤 목록에서 빠지게) */
+    window.addEventListener('nn:thesis', function(){ try{ render(); }catch(e){} });
   }
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

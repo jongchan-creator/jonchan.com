@@ -370,6 +370,7 @@
     setTimeout(function(){ hookNotes(); render(); }, 1500);
     setTimeout(function(){ hookNotes(); bootstrap(); render(); }, 4500);
     window.addEventListener('nn:sync', function(){ render(); });
+    window.addEventListener('nn:thesis', function(){ render(); });   /* 30초 점검 뒤 '돌아볼 것' 수를 바로 (2026-12-01) */
     window.addEventListener('nn:vault-reloaded', function(){ bootstrap(); render(); });
     window.addEventListener('focus', function(){ render(); });
     /* 홈으로 돌아올 때 새로 그린다 */

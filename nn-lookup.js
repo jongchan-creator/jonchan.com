@@ -502,7 +502,23 @@
     var a = recent();
     el.innerHTML = a.length ? '<span>최근</span>' + a.map(function(x){
       return '<button type="button" class="lk-r" data-q="' + esc(x) + '">' + esc(x) + '</button>';
-    }).join('') : '';
+    }).join('')
+      /* 한 번에 모두 지우기 (2026-12-01 · 회장님) — 줄 오른쪽 끝, 지운 뒤 5초 동안 되돌리기 */
+      + '<button type="button" class="lk-rclr" title="최근 찾은 말을 모두 지웁니다" aria-label="최근 찾은 말 모두 지우기">'
+      +   '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>모두 지우기</button>' : '';
+  }
+  function clearRecent(){
+    var prev = recent(); if(!prev.length) return;
+    try{ localStorage.removeItem(RECENT); }catch(e){}
+    paintRecent();
+    if(window.__nnToast) window.__nnToast('최근 찾은 말 ' + prev.length + '개를 지웠습니다', {kind: 'del', undo: function(){
+      /* 그사이 새로 찾은 말이 있으면 앞에 두고, 지웠던 것을 뒤에 다시 붙인다 */
+      var now = recent(), all = now.slice();
+      prev.forEach(function(x){ if(all.indexOf(x) < 0) all.push(x); });
+      try{ localStorage.setItem(RECENT, JSON.stringify(all.slice(0, 8))); }catch(e){}
+      paintRecent();
+      if(window.__nnToast) window.__nnToast('↩ 되돌렸습니다');
+    }});
   }
 
   /* ════════ 틀 만들기 ════════ */
@@ -561,6 +577,7 @@
         try{ d.scrollIntoView({behavior: 'smooth', block: 'center'}); }catch(x){}
         return;
       }
+      if(t.closest && t.closest('.lk-rclr')){ clearRecent(); return; }
       if(t.classList.contains('lk-r')){ search(t.getAttribute('data-q')); return; }
       var i = +t.getAttribute('data-i');
       if(t.classList.contains('lk-save')){ save(i); return; }
@@ -751,6 +768,11 @@
   '.lk-r{cursor:pointer;font-family:inherit;font-size:11.5px;padding:4px 10px;border-radius:999px;',
   '  border:1px solid rgba(255,255,255,.14);background:transparent;color:rgba(255,255,255,.66);transition:.15s}',
   '.lk-r:hover{border-color:rgba(226,229,232,.6);color:#fff}',
+  '.lk-rclr{margin-left:auto;display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-family:inherit;font-size:11px;font-weight:600;padding:4px 10px 4px 8px;border-radius:999px;',
+  '  border:1px solid transparent;background:transparent;color:rgba(255,255,255,.42);transition:color .15s,border-color .15s,background-color .15s}',
+  '.lk-rclr svg{width:11px;height:11px;flex:none}',
+  '.lk-rclr:hover{color:#ffb4a8;border-color:rgba(255,120,110,.45);background:rgba(255,91,91,.08)}',
+  '.lk-rclr:focus-visible{outline:2px solid rgba(226,229,232,.6);outline-offset:2px}',
   '.lk-out{margin-top:4px}',
   '.lk-msg{margin-top:12px;font-size:13px;color:rgba(255,255,255,.7);line-height:1.6}',
   '.lk-hint{margin-top:10px;font-size:11.5px;line-height:1.6;color:rgba(255,255,255,.5)}',

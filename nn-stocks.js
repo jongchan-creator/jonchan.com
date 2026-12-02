@@ -458,25 +458,50 @@
     if (diff === 0) return '<span class="sth-rv od" title="다음 점검일 ' + esc(x.nextReview) + '">오늘 점검</span>';
     return '<span class="sth-rv" title="다음 점검일 ' + esc(x.nextReview) + '">다음 점검 ' + esc(when(x.nextReview)) + ' · D-' + diff + '</span>';
   }
-  function col(title, arr, cls, emptyTxt){
+  /* marks — '이러면 판다' 조건별 마지막 30초 점검 { 조건 글: 'no'|'near'|'hit' } (2026-12-01) */
+  var MKLB = { no:'아직 아님', near:'가까워짐', hit:'일어남' };
+  function col(title, arr, cls, emptyTxt, marks, mDate){
     var a = Array.isArray(arr) ? arr.filter(function(v){ return String(v || '').trim(); }) : [];
     return '<div class="sth-col ' + cls + '"><div class="sth-ct">' + title + '</div>'
-      + (a.length ? '<ul>' + a.map(function(v){ return '<li>' + esc(v) + '</li>'; }).join('') + '</ul>'
+      + (a.length ? '<ul>' + a.map(function(v){
+          var m = marks && marks[String(v).trim()];
+          return '<li>' + esc(v) + (m ? ' <em class="sth-mk ' + m + '" title="' + esc((mDate || '') + ' 점검') + '">' + MKLB[m] + '</em>' : '') + '</li>';
+        }).join('') + '</ul>'
                   : '<div class="sth-ce">' + emptyTxt + '</div>')
       + '</div>';
+  }
+  /* 점검 칸의 한 줄 요약 — '아직 아님 2 · 가까워짐 1' */
+  function ckSum(e){
+    var n = { no:0, near:0, hit:0 };
+    (e.marks || []).forEach(function(m){ if (n[m.v] != null) n[m.v]++; });
+    var p = [];
+    if (n.hit) p.push('일어남 ' + n.hit); if (n.near) p.push('가까워짐 ' + n.near); if (n.no) p.push('아직 아님 ' + n.no);
+    return p.join(' · ');
   }
   function histHtml(x){
     var h = Array.isArray(x.history) ? x.history : [];
     if (!h.length) return '';
     var show = h.slice(-6), cut = h.length - show.length, last = h[h.length - 1];
+    var lastTxt = '';
+    if (last){
+      if (last.kind === 'check'){ var cs = ckSum(last); lastTxt = '점검' + (cs ? ' — ' + cs : '') + (last.note ? ' · ' + last.note : ''); }
+      else lastTxt = last.note || '';
+    }
     return '<div class="sth-hist"><span class="sth-hl">생각이 변해 온 기록</span><ol>'
       + (cut > 0 ? '<li class="sth-hcut">이전 ' + cut + '</li>' : '')
       + show.map(function(e, i){
-          var s0 = stOf(e.status), isLast = (i === show.length - 1);
+          var isLast = (i === show.length - 1), dt = esc(String(e.date || '').slice(2).replace(/-/g, '.'));
+          if (e.kind === 'check'){
+            /* 30초 점검 — 상태가 바뀐 게 아니라 '그때 조건을 살폈다'는 표시. 일어난 조건이 있으면 붉게 · 가까워졌으면 금빛 */
+            var mk = (e.marks || []).some(function(m){ return m.v === 'hit'; }) ? 'hit' : ((e.marks || []).some(function(m){ return m.v === 'near'; }) ? 'near' : 'no');
+            return '<li class="ck ' + mk + (isLast ? ' now' : '') + '" title="' + esc(e.date + ' · 30초 점검' + (ckSum(e) ? ' — ' + ckSum(e) : '') + (e.note ? ' · ' + e.note : '')) + '">'
+              + '<b>점검</b><i>' + dt + '</i></li>';
+          }
+          var s0 = stOf(e.status);
           return '<li' + (isLast ? ' class="now"' : '') + ' style="--c:' + esc(s0.c) + '" title="' + esc(e.date + ' · ' + s0.lb + (e.note ? ' — ' + e.note : '')) + '">'
-            + '<b>' + esc(s0.lb) + '</b><i>' + esc(String(e.date || '').slice(2).replace(/-/g, '.')) + '</i></li>';
+            + '<b>' + esc(s0.lb) + '</b><i>' + dt + '</i></li>';
         }).join('')
-      + '</ol>' + (last && last.note ? '<div class="sth-hn"><span>' + esc(String(last.date || '')) + '</span>' + esc(last.note) + '</div>' : '')
+      + '</ol>' + (lastTxt ? '<div class="sth-hn"><span>' + esc(String(last.date || '')) + '</span>' + esc(lastTxt) + '</div>' : '')
       + '</div>';
   }
   function renderThesis(){
@@ -502,19 +527,27 @@
     var others = list.filter(function(o){ return o.id !== x.id; });
     var J = window.__nnJournal, trades = 0;
     try { trades = J && J.forAsset ? J.forAsset(tk).length : 0; } catch(e) {}
+    /* 30초 점검 — 점검일이 지났거나 오늘이면 금빛으로 앞에 (정리 · 깨짐인 논거에는 없음) */
+    var due = false;
+    if (x.nextReview && !DONE[x.status]){ due = String(x.nextReview) <= today(); }
+    var lc = c.lastCheck ? c.lastCheck(x) : null, lm = null;
+    if (lc && lc.marks){ lm = {}; lc.marks.forEach(function(m){ lm[String(m.c).trim()] = m.v; }); }
     var h = '<div class="sth-h">'
       +   '<span class="sth-lb">투자 논거</span><span class="sth-en">THESIS</span>'
       +   '<span class="sth-st">' + esc(s.lb) + '</span>'
       +   '<span class="sth-cv" title="확신 ' + cv + '/5 · ' + esc(CV_LB[cv]) + '">' + dots(cv) + '<em>' + esc(CV_LB[cv]) + '</em></span>'
       +   reviewTag(x)
-      +   '<span class="sth-acts"><button type="button" data-th="status">상태 바꾸기</button><button type="button" data-th="edit">고치기</button></span>'
+      +   '<span class="sth-acts">'
+      +     (DONE[x.status] ? '' : '<button type="button" class="sth-ck' + (due ? ' due' : '') + '" data-th="check" title="‘이러면 판다’ 조건을 하나씩 살피고 다음 점검일을 잡습니다">'
+      +       '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6V8l2.3 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>30초 점검</button>')
+      +     '<button type="button" data-th="status">상태 바꾸기</button><button type="button" data-th="edit">고치기</button></span>'
       + '</div>'
       + '<div class="sth-t">' + esc(x.title || '제목 없는 논거') + '</div>'
       + (x.summary ? '<div class="sth-s">' + esc(x.summary) + '</div>' : '')
       + '<div class="sth-cols">'
       +   col('왜 믿는가', x.believe, 'bl', '아직 적지 않았어요')
       +   col('무엇이 위험한가', x.risks, 'rk', '아직 적지 않았어요')
-      +   col('이러면 판다 · 깨지는 조건', x.breaks, 'br', '가장 중요한 칸이에요 — [고치기]에서 적어 두세요')
+      +   col('이러면 판다 · 깨지는 조건', x.breaks, 'br', '가장 중요한 칸이에요 — [고치기]에서 적어 두세요', lm, lc ? lc.date : '')
       + '</div>'
       + histHtml(x)
       + '<div class="sth-foot">'
@@ -555,6 +588,7 @@
       if (act === 'new'){ if (window.__nnConvEditor) window.__nnConvEditor(null, { asset: tk }); return; }
       if (act === 'edit' && id){ if (window.__nnConvEditor) window.__nnConvEditor(id); return; }
       if (act === 'status' && id){ if (window.__nnConvStatus) window.__nnConvStatus(id); return; }
+      if (act === 'check' && id){ if (window.__nnConvCheck) window.__nnConvCheck(id); return; }
       if (act === 'del' && id){ if (window.__nnConvDelete) window.__nnConvDelete(id); return; }
       if (act === 'pick'){ TH.shown[tk] = b.getAttribute('data-id'); renderThesis(); return; }
       if (act === 'more'){ TH.more = !TH.more; renderThesis(); return; }
@@ -935,6 +969,21 @@
   '.sth-acts button,.sth-fr button,.sth-new,.sth-tg,.sth-oth button{cursor:pointer;font:600 11.5px/1 \'Pretendard\',sans-serif;color:rgba(255,255,255,.8);background:rgba(255,255,255,.05);',
   '  border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 12px;transition:background .15s,border-color .15s,color .15s}',
   '.sth-acts button:hover,.sth-fr button:hover,.sth-new:hover,.sth-tg:hover,.sth-oth button:hover{color:#fff;border-color:rgba(' + C + ',.65);background:rgba(' + C + ',.14)}',
+  /* 30초 점검 단추 — 점검할 때가 되면 금빛 */
+  '.sth-acts .sth-ck{display:inline-flex;align-items:center;gap:5px}',
+  '.sth-acts .sth-ck svg{width:12px;height:12px;flex:none}',
+  '.sth-acts .sth-ck.due{color:#1a140a;border-color:#e8c47e;background:linear-gradient(135deg,#f3dca6,#d9b46e);box-shadow:0 4px 14px -6px rgba(232,196,126,.7)}',
+  '.sth-acts .sth-ck.due:hover{color:#000;border-color:#f3dca6;background:linear-gradient(135deg,#f8e6b8,#e0bd78)}',
+  /* '이러면 판다' 조건 옆 — 마지막 점검에서 고른 것 */
+  '.sth-mk{display:inline-block;margin-left:4px;font:700 10px/1 \'Pretendard\',sans-serif;font-style:normal;letter-spacing:.01em;padding:3px 6px;border-radius:999px;vertical-align:1px;white-space:nowrap}',
+  '.sth-mk.no{color:#9fe0c8;background:rgba(92,174,148,.14);box-shadow:inset 0 0 0 1px rgba(92,174,148,.35)}',
+  '.sth-mk.near{color:#ffd896;background:rgba(224,169,74,.16);box-shadow:inset 0 0 0 1px rgba(224,169,74,.45)}',
+  '.sth-mk.hit{color:#ffd0c8;background:rgba(255,91,91,.2);box-shadow:inset 0 0 0 1px rgba(255,107,107,.55)}',
+  /* 기록 줄의 '점검' 칸 */
+  '.sth-hist li.ck{color:rgba(255,255,255,.72);background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}',
+  '.sth-hist li.ck b::before{content:"\\2713";margin-right:4px;font-weight:800}',
+  '.sth-hist li.ck.near{color:#ffd896;box-shadow:inset 0 0 0 1px rgba(224,169,74,.45)}',
+  '.sth-hist li.ck.hit{color:#ffc2b8;box-shadow:inset 0 0 0 1px rgba(255,107,107,.5)}',
   '.sth-t{font:800 19px/1.35 \'Pretendard\',sans-serif;color:#f7f4ee;letter-spacing:-.015em;margin:2px 0 3px;text-shadow:0 1px 6px rgba(0,0,0,.6)}',
   '.sth-s{font:400 13px/1.6 \'Pretendard\',sans-serif;color:rgba(255,255,255,.68)}',
   '.sth-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:13px 0 12px}',
