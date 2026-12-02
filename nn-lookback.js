@@ -220,6 +220,8 @@
   '#ddLookback{display:none;--lb-ink:#f3f0e8;--lb-ink2:rgba(255,255,255,.62);--lb-ink3:rgba(255,255,255,.38);--lb-rule:rgba(255,255,255,.075);',
   '  --lb-hov:rgba(255,255,255,.035);--lb-acc:#e8c47e;--lb-up:#4ade80;--lb-dn:#ff5b5b;--lb-chip:rgba(255,255,255,.035);--lb-chipb:rgba(255,255,255,.1)}',
   '#ddLookback.on{display:block}',
+  /* 종이 모드에서 다음 칸(D-DAY · RECENT NOTES)과 QUICK GLANCE 만큼 띄운다 (2026-12-01 덤) */
+  L + '#ddLookback{margin-bottom:clamp(46px,5.5vw,78px)!important}',
   L + '#ddLookback{--lb-ink:#14120F;--lb-ink2:#575145;--lb-ink3:#948C7D;--lb-rule:rgba(20,18,15,.1);--lb-hov:rgba(138,106,36,.05);',
   '  --lb-acc:#8A6A24;--lb-up:#15803d;--lb-dn:#c0392b;--lb-chip:transparent;--lb-chipb:rgba(20,18,15,.16)}',
   '#ddLookback .lb-list{display:flex;flex-direction:column;margin:2px -14px 0}',

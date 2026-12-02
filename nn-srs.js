@@ -318,6 +318,11 @@
   '#lexicon-editor-layout:not(.editing) .nnsb-side{display:none!important}',
   '}',
   '#lexicon-editor-layout:not(.editing) #lexicon-sidebar-list > .note-group > .note-group-body{min-height:0!important}',
+  /* 2026-12-01 고침 — 한 칸의 단어가 많아 칸 안에 스크롤이 생기면(본문 높이가 정해지면) 그리드의 auto 줄이 늘어날 자리가 없다며
+     최소 크기(카드 min-height 96px)에 머물렀다. 그래서 단어 · 뜻을 길게 써도 카드가 안 늘고 글이 아래 카드 뒤로 숨었다
+     (회장님: "경제 관련 단어 25개쯤부터 이름 칸 · 설명 칸이 안 늘어나 쓴 글이 다른 단어 뒤로 숨는다").
+     줄 높이를 그 줄의 가장 긴 카드(max-content)로 — 칸 높이와 상관없이 카드가 글만큼 자란다. */
+  '#lexicon-editor-layout:not(.editing) #lexicon-sidebar-list .note-group-body,#lexicon-sidebar-list .lex-chunk-body,#lexicon-editor-layout:not(.editing) .note-ungrouped{grid-auto-rows:max-content!important}',
   /* 정렬 줄의 왼쪽 끝 = LOOK UP 칸 안쪽 글자 줄(테두리 1 + 안쪽 여백 20 · 휴대폰 1 + 13) — 2026-11-30 '정렬'이 왼쪽으로 튀어나와 보이던 것 */
   '#lxBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:0 21px;font:600 12px \'Pretendard\',sans-serif;color:rgba(240,237,230,.55)}',
   '#lxBar .lx-opts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}',
@@ -346,6 +351,17 @@
   '.lx-find kbd{flex:none;margin-right:4px;font:600 11px \'Pretendard\',sans-serif;padding:2px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.2);color:rgba(240,237,230,.45)}',
   '.lx-find:focus-within kbd,.lx-find.has kbd{display:none}',
   '#lxBar .lx-n b{color:#e8c47e;font-weight:800}',
+  /* 거르는 중이면 목록 바로 위에 금빛 알약 — 단어가 '사라진' 게 아니라 걸러진 것임이 바로 보이게 (2026-12-01) */
+  '#lxBar .lx-fpill{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 11px;border-radius:999px;background:rgba(232,196,126,.12);',
+  '  box-shadow:inset 0 0 0 1px rgba(232,196,126,.5);color:rgba(245,236,214,.92);white-space:nowrap}',
+  '#lxBar .lx-fpill .lx-ft{white-space:nowrap}',
+  '#lxBar .lx-fpill .lx-fq{max-width:140px;overflow:hidden;text-overflow:ellipsis;color:#f3dca6;font-weight:700}',
+  '#lxBar .lx-fall{cursor:pointer;font:700 11.5px/1 \'Pretendard\',sans-serif;padding:5px 10px;border-radius:999px;border:0;background:#e8c47e;color:#14120f}',
+  '#lxBar .lx-fall:hover{background:#f3d79e}',
+  'html.nn-bgmode-hero:not(.nn-bgscroll-dark) #lxBar .lx-fpill{background:rgba(138,106,36,.1);box-shadow:inset 0 0 0 1px rgba(138,106,36,.45);color:#3d3a33}',
+  'html.nn-bgmode-hero:not(.nn-bgscroll-dark) #lxBar .lx-fpill .lx-fq{color:#8a6a24}',
+  'html.nn-bgmode-hero:not(.nn-bgscroll-dark) #lxBar .lx-fall{background:#8a6a24;color:#fff}',
+  '.lx-find.has{border-color:rgba(232,196,126,.55)}',
   /* 찾는 동안: 새 단어 추가 단추 · 빈 칸 안내는 숨기고, 맞는 단어가 없는 칸에는 한 줄 안내 */
   '#lexicon-sidebar-list.lx-srch .kanban-add-btn,#lexicon-sidebar-list.lx-srch .note-group-empty{display:none!important}',
   '#lexicon-sidebar-list.lx-srch .note-group.lx-none > .note-group-body::before{content:\'이 칸에는 찾는 단어가 없어요\';display:block;padding:14px 4px;font:500 12px/1.5 \'Pretendard\',sans-serif;color:rgba(20,18,15,.38)}',
@@ -638,6 +654,7 @@
       bar.innerHTML = '<span class="lx-opts"></span><span class="lx-n" aria-live="polite"></span>';
       layout.parentNode.insertBefore(bar, layout);
       bar.addEventListener('click', function(e){
+        if (e.target.closest && e.target.closest('.lx-fall')){ setFind(''); return; }
         var b = e.target.closest ? e.target.closest('button[data-k]') : null; if (!b) return;
         var o = {}; o[b.getAttribute('data-k')] = b.getAttribute('data-v'); setView(o);
       });
@@ -806,7 +823,9 @@
     if (bar){
       var n = bar.querySelector('.lx-n');
       var total = 0, k = KN(); total = ((k && k.data && k.data.lexicon) || []).filter(valid).length;
-      var nh = m ? '찾음 <b>' + hits + '</b> / ' + nIn + (G && hitsOut ? ' <span class="lx-n-o">· 다른 칸 ' + hitsOut + '</span>' : '')
+      var nh = m ? '<span class="lx-fpill"><span class="lx-fq" title="‘' + esc(raw) + '’ 로 거르는 중">‘' + esc(raw) + '’</span>'
+                   + '<span class="lx-ft">찾음 <b>' + hits + '</b> / ' + nIn + (G && hitsOut ? ' <span class="lx-n-o">· 다른 칸 ' + hitsOut + '</span>' : '') + '</span>'
+                   + '<button type="button" class="lx-fall" title="거르기를 풀고 모든 단어 보기">모두 보기</button></span>'
                  : '단어 ' + total + '개';
       if (n && n.__h !== nh){ n.innerHTML = nh; n.__h = nh; }
     }
@@ -1117,6 +1136,27 @@
     XP.fin = fin;
     setTimeout(fin, Math.max(XP_MS, maxD + 420) + 40);
   }
+  function keepScroll(){
+    var L = document.getElementById('lexicon-sidebar-list'); if (!L) return null;
+    var m = {}, any = false;
+    topGroups(L).forEach(function(g){ var b = bodyOf(g), id = gidOf(g); if (b && id && b.scrollTop > 0){ m[id] = b.scrollTop; any = true; } });
+    return any ? m : null;
+  }
+  function restoreScroll(m){
+    var L = document.getElementById('lexicon-sidebar-list'); if (!L) return;
+    Object.keys(m).forEach(function(id){ var g = groupEl(L, id), b = g && bodyOf(g); if (b) b.scrollTop = m[id]; });
+  }
+  /* 새로 저장한 카드가 칸 안 스크롤에 가려져 있으면 칸만 살짝 굴려 보여 준다(페이지는 그대로) */
+  function revealInColumn(card){
+    if (!card || !card.getClientRects().length) return;
+    var g = card.closest ? card.closest('#lexicon-sidebar-list > .note-group') : null, b = g && bodyOf(g);
+    if (!b || b.scrollHeight <= b.clientHeight + 2) return;
+    var br = b.getBoundingClientRect(), cr = card.getBoundingClientRect();
+    if (cr.top >= br.top && cr.bottom <= br.bottom) return;
+    var top = b.scrollTop + (cr.top - br.top) - 10;
+    try { b.scrollTo({ top: Math.max(0, top), behavior: 'smooth' }); } catch(e) { b.scrollTop = Math.max(0, top); }
+  }
+
   /* Esc — 펼친 칸에서 세 칸으로 (글을 쓰는 중 · 다른 창이 떠 있을 때는 넘긴다) */
   function onXpKey(e){
     if (e.key !== 'Escape' || !XP.id || e.defaultPrevented) return;
@@ -1136,7 +1176,14 @@
     if (!k._buildLexQuiz.__srs){ var b = function(){ return build(); }; b.__srs = true; k._buildLexQuiz = b; }
     if (!k.renderSidebar.__srs){
       var o = k.renderSidebar;
-      var w = function(type){ var r = o.apply(this, arguments); if (type === 'lexicon') { try { applyBoard(); } catch(e) {} } return r; };
+      /* 다시 그려도 칸마다 보던 자리(칸 안 스크롤)를 지킨다 — 예전엔 단어를 저장하거나 ○✓ 를 누를 때마다 칸이 맨 위로 튀어
+         '보던 단어들이 사라졌다'고 느껴졌다 (2026-12-01) */
+      var w = function(type){
+        var keep = (type === 'lexicon') ? keepScroll() : null;
+        var r = o.apply(this, arguments);
+        if (type === 'lexicon') { try { applyBoard(); } catch(e) {} if (keep) restoreScroll(keep); }
+        return r;
+      };
       copyProps(o, w); w.__srs = true; k.renderSidebar = w;
     }
     return true;
@@ -1158,7 +1205,10 @@
                      params: params, setParams: setParams, defaults: W_DEF.slice(), log: readLog, logStats: logStats, mergeLog: mergeLog,
                      exportCsv: exportCsv, downloadCsv: downloadCsv, fitQuiz: fitQuiz, find: setFind, matcher: matcher, choOf: choOf,
                      /* 칸 펼쳐보기 — xp('grp_lexicon_econ') 펼치기 · xp('') 돌아가기 · 두 번째 인자 false = 움직임 없이 */
-                     xp: function(id, anim){ setXp(id || '', anim !== false); }, xpId: function(){ return XP.id; }, xpBusy: function(){ return XP.busy; } };
+                     xp: function(id, anim){ setXp(id || '', anim !== false); }, xpId: function(){ return XP.id; }, xpBusy: function(){ return XP.busy; },
+                     /* LOOK UP 에서 새로 찾거나 저장할 때 — 내 단어 거르기를 풀고(걸려 있으면) 새 카드를 칸 안에서 보이게 (2026-12-01) */
+                     findValue: function(){ var q = document.getElementById('lxQ'); return q ? String(q.value || '').trim() : ''; },
+                     reveal: revealInColumn };
   /* index.html 의 동기화가 다른 기기와 어긋났을 때 부른다 (misc 그룹 — 복습 기록 합치기) */
   window.__nnSrsMergeLog = mergeLog;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 0); });

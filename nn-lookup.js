@@ -430,6 +430,7 @@
     if(!q) return;
     var my = ++seq, en = isEnglish(q);
     var inp = $('lkQ'); if(inp && inp.value !== q) inp.value = q;
+    unfilter();
     syncX(); fold(false);
     remember(q); paintRecent();
     results = []; paint(q, 'busy', {});
@@ -483,10 +484,20 @@
     flash(note.id);
   }
   function flash(id){
+    unfilter();
     setTimeout(function(){
       var el = document.getElementById('item-' + id);
-      if(el){ el.classList.add('lk-flash'); setTimeout(function(){ el.classList.remove('lk-flash'); }, 2200); }
+      if(el){
+        try{ if(window.__nnSrs && window.__nnSrs.reveal) window.__nnSrs.reveal(el); }catch(e){}
+        el.classList.add('lk-flash'); setTimeout(function(){ el.classList.remove('lk-flash'); }, 2200);
+      }
     }, 120);
+  }
+  /* 2026-12-01 고침 — LOOK UP 에서 새로 찾거나 저장하면 '내 단어 찾기' 거르기를 푼다.
+     예전엔 그 칸에 남아 있던 말(LOOK UP 알림 '카드 보기 ↓' · 띠 [LOOK UP 에서 찾기] 가 넣은 말 포함)로 목록이 계속 걸러져,
+     새로 저장한 단어는 물론 기존 단어들까지 '다 사라진 것처럼' 보였다(회장님: "순간 다 리셋된 줄 알고 깜짝 놀란다"). */
+  function unfilter(){
+    try{ var S = window.__nnSrs; if(S && S.findValue && S.findValue()) S.find(''); }catch(e){}
   }
   function toast(m){ if(window.__nnToast) try{ window.__nnToast(m); }catch(e){} }
 
