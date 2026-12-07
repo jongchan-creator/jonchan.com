@@ -16,9 +16,12 @@
         · 나타나고 사라질 때 투명도로 0.55초 동안 천천히 바뀐다
           (예전에는 그라데이션 바탕을 띠에 바로 넣어서 전환 효과가 먹지 않고 툭 바뀌었다)
       2026-12-01 (회장님: "스크롤하면 생기는 검은 배경이 불필요하게 두껍다") — 얇게
-        · 내렸을 때 띠의 위아래 여백 11px → 6px (PC 53 → 약 43px) · 0.3초 동안 줄어든다
         · 막이 띠 아래로 번지는 길이 30px → 10px (검게 보이던 높이 약 83 → 53px)
-        · 띠 높이를 --nn-nav-h 로 알려 준다 — 그 밑에 붙는 것(MACRO 바로 가기 · 글 편집 툴바)이 같이 올라붙는다
+        · 띠 높이를 --nn-nav-h 로 알려 준다 — 그 밑에 붙는 것(MACRO 바로 가기 · 글 편집 툴바)이 같이 붙는다
+      2026-12-02 (회장님: "배경이 생길 때 글씨들이 위로 올라간다 · 아주 부드럽게 페이드인/아웃") — 다시
+        · 내릴 때 띠를 줄이던 것(위아래 여백 11 → 6px)을 걷었다 — 글자가 한 자리에 그대로 있다
+        · 막은 띠 안에서만(아래 14px 흐림) — 보이는 띠 높이는 그대로 약 53px
+        · 막의 진하기는 내린 만큼 차오른다(4 → 96px) + 0.9초 부드러운 전환(사인 곡선) — 딱 생기지 않고 서서히
 
    ② 키보드 초점 표시 (V-10)
       Tab 키로 옮겨 다닐 때만 금색 테두리가 보인다(:focus-visible).
@@ -40,18 +43,18 @@
 
   var CSS = [
   /* ── ① 메뉴 띠 ── */
-  /* 바탕막: 띠보다 30px 더 내려와 그 구간에서 투명하게 사라진다. 흐림(blur)도 같은 모양으로 옅어진다 */
-  'html .nav::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-10px;z-index:-1;pointer-events:none;',
+  /* 바탕막 — 2026-12-02 다시(회장님: "배경이 생길 때 글씨들이 부자연스럽게 위로 올라간다 · 아주 부드럽게 페이드인/아웃"):
+       · 띠 높이는 그대로 둔다(예전엔 내리면 위아래 여백 11 → 6px 로 줄며 글자가 5px 올라갔다). 대신 막이 띠 아래로
+         번지지 않게(bottom 0) 띠 안에서 아래 14px 를 흐리게 — 보이는 검은 띠는 지금과 같은 약 53px.
+       · 진하기는 내린 만큼(4 → 96px · 부드러운 곡선) 차오르고, 0.9초 사인 곡선 전환(가운데도 가파르지 않게)이 빠른 스크롤 · 탭 전환의 '툭'을 다시 눅인다.
+         값(--nn-nav-a)은 띠(.nav)에만 적어 화면 전체를 다시 계산하지 않게 한다. */
+  'html .nav::before{content:"";position:absolute;left:0;right:0;top:0;bottom:0;z-index:-1;pointer-events:none;',
   '  background:rgba(7,7,9,.84);',
   '  -webkit-backdrop-filter:blur(12px) saturate(1.12);backdrop-filter:blur(12px) saturate(1.12);',
-  '  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 13px),rgba(0,0,0,.5) calc(100% - 6px),transparent 100%);',
-  '  mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 13px),rgba(0,0,0,.5) calc(100% - 6px),transparent 100%);',
-  '  opacity:0;transition:opacity .55s cubic-bezier(.22,1,.36,1),background-color .4s ease}',
-  'html.nn-nav-solid .nav::before{opacity:1}',
-  /* 내렸을 때는 띠를 얇게 — 위아래 여백만 줄인다(글자 크기 · 버튼은 그대로) */
-  'html .nav{transition:padding-top .3s cubic-bezier(.22,1,.36,1),padding-bottom .3s cubic-bezier(.22,1,.36,1)}',
-  'html.nn-nav-solid .nav{padding-top:6px!important;padding-bottom:6px!important}',
-  /* 글 편집 툴바도 얇아진 띠 바로 밑에 붙는다(원래 58px · 휴대폰 52px) */
+  '  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 14px),rgba(0,0,0,.45) calc(100% - 6px),transparent 100%);',
+  '  mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 14px),rgba(0,0,0,.45) calc(100% - 6px),transparent 100%);',
+  '  opacity:var(--nn-nav-a,0);transition:opacity .9s cubic-bezier(.37,0,.63,1),background-color .45s ease}',
+  /* 글 편집 툴바도 띠 바로 밑(띠 +5px)에 붙는다 — 띠 높이가 그대로이므로 58px(휴대폰 약 57px) */
   'html.nn-nav-solid .editor-toolbar.tb-sticky{top:calc(var(--nn-nav-h,53px) + 5px)}',
   /* 밝은 바탕 위 — 막도 밝게, 글자는 어둡게 */
   'html.nn-nav-light .nav::before{background:rgba(251,250,247,.9)}',
@@ -177,7 +180,7 @@
   '}',
   '#books-editor-layout:not(.editing) .editor-sidebar-list > .note-group > .note-group-body{min-height:0!important}',
 
-  '@media (prefers-reduced-motion: reduce){.nav,html .nav{transition:none}}'
+  '@media (prefers-reduced-motion: reduce){.nav,html .nav,html .nav::before{transition:none}}'
   ].join('\n');
 
   function injectCss(){
@@ -213,6 +216,7 @@
     var h = Math.round(n.getBoundingClientRect().height);
     if (h && h !== navHNow){ navHNow = h; document.documentElement.style.setProperty('--nn-nav-h', h + 'px'); }
   }
+  var navA = -1;
   function update(){
     raf = 0;
     var root = document.documentElement;
@@ -220,6 +224,9 @@
     var light = isLightUnderNav();
     root.classList.toggle('nn-nav-solid', y > 20);
     root.classList.toggle('nn-nav-light', light && y > 20);
+    /* 바탕막 진하기 0~1 — 4px 부터 96px 까지 부드러운 곡선(smoothstep) */
+    var t = Math.max(0, Math.min(1, (y - 4) / 92)), a = Math.round(t * t * (3 - 2 * t) * 1000) / 1000;
+    if (a !== navA){ var n = document.querySelector('.nav'); if (n){ navA = a; n.style.setProperty('--nn-nav-a', String(a)); } }
     navVar();
   }
   function onEvt(){ if (!raf) raf = requestAnimationFrame(update); }
