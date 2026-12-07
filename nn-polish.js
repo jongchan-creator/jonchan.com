@@ -18,6 +18,8 @@
       2026-12-01 (회장님: "스크롤하면 생기는 검은 배경이 불필요하게 두껍다") — 얇게
         · 막이 띠 아래로 번지는 길이 30px → 10px (검게 보이던 높이 약 83 → 53px)
         · 띠 높이를 --nn-nav-h 로 알려 준다 — 그 밑에 붙는 것(MACRO 바로 가기 · 글 편집 툴바)이 같이 붙는다
+      2026-12-02 (2) 휴대폰(768px 이하) — 아래로 읽어 내려가면 띠가 위로 숨고(0.34초), 조금만 올리면 다시 내려온다.
+        맨 위 · 메뉴 판 · 검색창 · 퀴즈 크게 보기가 열려 있으면 늘 보임. 숨은 동안 --nn-nav-h 는 0(밑에 붙던 것들도 함께 올라붙음).
       2026-12-02 (회장님: "배경이 생길 때 글씨들이 위로 올라간다 · 아주 부드럽게 페이드인/아웃") — 다시
         · 내릴 때 띠를 줄이던 것(위아래 여백 11 → 6px)을 걷었다 — 글자가 한 자리에 그대로 있다
         · 막은 띠 안에서만(아래 14px 흐림) — 보이는 띠 높이는 그대로 약 53px
@@ -59,6 +61,17 @@
   /* 밝은 바탕 위 — 막도 밝게, 글자는 어둡게 */
   'html.nn-nav-light .nav::before{background:rgba(251,250,247,.9)}',
   '@media (prefers-reduced-motion:reduce){html .nav::before{transition:none}}',
+  /* 휴대폰 — 아래로 읽어 내려가면 띠가 위로 살짝 숨고, 조금만 올리면 다시 내려온다 (2026-12-02 · 회장님이 고른 제안)
+     띠 밑에 붙는 것(MACRO 바로 가기 · 글 편집 툴바 · 펼친 단어 칸 머리)도 --nn-nav-h 를 따라 함께 올라붙는다 */
+  '@media (max-width:768px){',
+  '  html .nav{transition:transform .34s cubic-bezier(.4,0,.2,1)}',
+  '  html.nn-nav-hide .nav{transform:translateY(-115%)}',
+  /* 원래 있던 전환(바탕 · 테두리 · 그림자)은 그대로 두고 top 만 보탠다 — nn-macronav.js 가 뒤에 읽히므로 html 을 붙여 앞선다 */
+  '  html #mcChips{transition:top .34s cubic-bezier(.4,0,.2,1),background-color .25s ease,border-color .25s ease,box-shadow .25s ease}',
+  '  html .editor-toolbar.tb-sticky{transition:top .34s cubic-bezier(.4,0,.2,1),box-shadow .2s ease,background .2s ease}',
+  '  #lexicon-sidebar-list.lx-xpd > .note-group.lx-xp-on > .note-group-header{transition:top .34s cubic-bezier(.4,0,.2,1),background .15s}',
+  '}',
+  '@media (max-width:768px) and (prefers-reduced-motion:reduce){html .nav{transition:none}}',
   /* 드롭다운 안의 버튼은 어두운 판 위에 있으므로 제외 — 띠에 직접 놓인 것만 */
   'html.nn-nav-light .nav .nav-links > .nbtn,',
   'html.nn-nav-light .nav .nav-links > .nav-group > .nbtn.nav-trigger{color:#2b2823!important;text-shadow:none!important}',
@@ -209,12 +222,44 @@
     var r = bg.getBoundingClientRect();
     return r.top <= mid && r.bottom > mid;
   }
-  /* 띠 높이를 --nn-nav-h 로 — 얇아지는 0.3초 동안에도 · 끝난 뒤에도(transitionend) 맞춘다 */
-  var navHNow = 0;
+  /* 띠 높이를 --nn-nav-h 로 — 띠 밑에 붙는 것들의 기준. 휴대폰에서 띠가 숨어 있는 동안은 0 */
+  var navHNow = 0, navHid = false, navVarNow = '';
   function navVar(){
     var n = document.querySelector('.nav'); if (!n) return;
-    var h = Math.round(n.getBoundingClientRect().height);
-    if (h && h !== navHNow){ navHNow = h; document.documentElement.style.setProperty('--nn-nav-h', h + 'px'); }
+    var h = Math.round(n.offsetHeight || n.getBoundingClientRect().height);
+    if (h) navHNow = h;
+    var v = navHid ? '0px' : (navHNow + 'px');
+    if (navHNow && v !== navVarNow){ navVarNow = v; document.documentElement.style.setProperty('--nn-nav-h', v); }
+  }
+  /* ── 휴대폰 띠 자동 숨김 (2026-12-02) ──
+     768px 이하에서만. 맨 위(80px 안) · 메뉴 판 · 검색창 · 크게 보기가 열려 있거나 띠 안을 만지는 중이면 늘 보인다.
+     아래로 24px 넘게 내리면 숨고, 위로 10px 넘게 올리면 나타난다(방향이 바뀌면 다시 센다). 탭을 바꾸면 나타난다. */
+  var lastY = -1, dirAcc = 0;
+  function setNavHidden(h){
+    if (h === navHid) return;
+    navHid = h;
+    document.documentElement.classList.toggle('nn-nav-hide', h);
+    navVar();
+  }
+  var mqMob = null; try { mqMob = window.matchMedia ? window.matchMedia('(max-width:768px)') : null; } catch(e) {}
+  function autoHide(y){
+    var dy = lastY < 0 ? 0 : y - lastY; lastY = y;
+    /* 넓은 화면 · 맨 위 근처는 여기서 끝 — 스크롤마다 하는 일을 가장 적게(PC 에서는 이 한 줄만 돈다) */
+    if (!(mqMob && mqMob.matches) || y < 80){ dirAcc = 0; setNavHidden(false); return; }
+    var nav = document.querySelector('.nav'), ae = document.activeElement;
+    /* 띠 안에서 글을 쓰거나 자판으로 옮겨 다니는 중이면 보이게 — 손가락으로 누른 단추에 남은 초점은 따지지 않는다
+       (메뉴를 한 번 열고 닫으면 메뉴 단추에 초점이 남아, 그 뒤로 띠가 숨지 않던 것 — 2026-12-02 시험에서 잡음) */
+    var held = false;
+    if (nav && ae && ae !== document.body && nav.contains(ae)){
+      held = /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || !!ae.isContentEditable;
+      if (!held){ try { held = ae.matches(':focus-visible'); } catch(e) {} }
+    }
+    var lock = held || !!document.querySelector('#nnMnavPanel.show, #cmdkOv.show, #lqFocus.on');
+    if (lock){ dirAcc = 0; setNavHidden(false); return; }
+    if ((dy > 0 && dirAcc < 0) || (dy < 0 && dirAcc > 0)) dirAcc = 0;
+    dirAcc += dy;
+    if (dirAcc > 24) setNavHidden(true);
+    else if (dirAcc < -10) setNavHidden(false);
   }
   var navA = -1;
   function update(){
@@ -224,6 +269,7 @@
     var light = isLightUnderNav();
     root.classList.toggle('nn-nav-solid', y > 20);
     root.classList.toggle('nn-nav-light', light && y > 20);
+    autoHide(y);
     /* 바탕막 진하기 0~1 — 4px 부터 96px 까지 부드러운 곡선(smoothstep) */
     var t = Math.max(0, Math.min(1, (y - 4) / 92)), a = Math.round(t * t * (3 - 2 * t) * 1000) / 1000;
     if (a !== navA){ var n = document.querySelector('.nav'); if (n){ navA = a; n.style.setProperty('--nn-nav-a', String(a)); } }
@@ -236,6 +282,7 @@
     if (typeof orig !== 'function' || orig.__polishWrapped) return false;
     var w = function(){
       var r = orig.apply(this, arguments);
+      lastY = -1; dirAcc = 0; setNavHidden(false);     /* 탭을 바꾸면 띠는 늘 보이게 */
       onEvt(); setTimeout(update, 60); setTimeout(update, 400);
       if (arguments[0] === 'macro') macroMiniSoon();
       if (arguments[0] === 'assets' || arguments[0] === 'portfolio') setTimeout(function(){ assetsChip(false); }, 200);
@@ -366,4 +413,5 @@
   else boot();
 
   window.__nnNavUpdate = update;
+  window.__nnNavHidden = function(){ return navHid; };
 })();

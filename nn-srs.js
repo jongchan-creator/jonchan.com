@@ -414,6 +414,20 @@
   '.lex-quiz .lq-addnew{cursor:pointer;font:700 12.5px \'Pretendard\',sans-serif;padding:8px 14px;border-radius:9px;color:#14120f;background:#e8c47e;border:1px solid #e8c47e}',
   '.lex-quiz .lq-addnew:hover{background:#f3d79e}',
   '.lex-quiz .lq-addnew small{font-size:11px;font-weight:600;opacity:.65;margin-left:4px}',
+  /* 뜻 고치기 (2026-12-02) — 펼친 뜻 칸 오른쪽 위 [✎] · 고치는 칸도 같은 크기 */
+  '.lex-quiz .lq-def{position:relative}',
+  '.lex-quiz .lq-pen{position:absolute;top:6px;right:6px;width:24px;height:24px;box-sizing:border-box;display:grid;place-items:center;padding:0;cursor:pointer;border-radius:7px;',
+  '  border:1px solid rgba(255,255,255,.14);background:rgba(20,20,24,.7);color:rgba(240,237,230,.6);font:600 12px/1 \'Pretendard\',sans-serif;opacity:.55;transition:opacity .15s,color .15s,border-color .15s,background-color .15s}',
+  '.lex-quiz .lq-def.show:hover .lq-pen,.lex-quiz .lq-pen:focus-visible{opacity:1}',
+  '.lex-quiz .lq-pen:hover{color:#f3dca6;border-color:rgba(232,196,126,.6);background:rgba(232,196,126,.12)}',
+  '.lex-quiz .lq-def.lq-editing{padding:0;border-style:solid;border-color:rgba(232,196,126,.7);box-shadow:0 0 0 3px rgba(232,196,126,.14)}',
+  '.lex-quiz .lq-edit{flex:1 1 auto;width:100%;height:100%;box-sizing:border-box;resize:none;border:0;outline:0;margin:0;padding:10px 12px;background:transparent;color:#f3f0ea;',
+  '  font:inherit;font-size:inherit;line-height:inherit;text-align:left;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}',
+  '#lqFocus .lq-edit{padding:16px 20px}',
+  '.lex-quiz .lq-act .lq-esave{flex:1 1 auto;background:#e8c47e;border-color:#e8c47e;color:#14120f}',
+  '.lex-quiz .lq-act .lq-esave:hover{background:#f3d79e}',
+  '.lex-quiz .lq-ecancel{background:transparent;border-color:rgba(255,255,255,.16);color:rgba(240,237,230,.75)}',
+  '.lex-quiz .lq-ecancel:hover{border-color:rgba(174,177,180,.5);color:#fff}',
   /* 머리 오른쪽: 개수 + [⤢ 크게] (2026-12-02) */
   '.lex-quiz .lq-hr{display:inline-flex;align-items:center;gap:8px;min-width:0}',
   '.lex-quiz .lq-zoom{flex:none;cursor:pointer;width:24px;height:24px;box-sizing:border-box;display:grid;place-items:center;padding:0;border-radius:7px;border:1px solid rgba(255,255,255,.18);background:transparent;color:rgba(240,237,230,.7);font:600 12px/1 \'Pretendard\',sans-serif;transition:background-color .15s,color .15s,border-color .15s}',
@@ -540,6 +554,8 @@
   '.lx-find.has{border-color:rgba(232,196,126,.6)}',
   /* 찾는 동안: 새 단어 추가 단추 · 빈 칸 안내는 숨기고, 맞는 단어가 없는 칸에는 한 줄 안내 */
   '#lexicon-sidebar-list.lx-srch .kanban-add-btn,#lexicon-sidebar-list.lx-srch .note-group-empty{display:none!important}',
+  /* 칸 맨 위의 추가 단추 — 아래 것과 같은 모양 · 위쪽 여백 대신 아래 여백 (2026-12-02) */
+  '#lexicon-sidebar-list .kanban-add-btn.lx-add-top{margin-top:0!important;margin-bottom:10px!important}',
   '#lexicon-sidebar-list.lx-srch .note-group.lx-none > .note-group-body::before{content:\'이 칸에는 찾는 단어가 없어요\';display:block;padding:14px 4px;font:500 12px/1.5 \'Pretendard\',sans-serif;color:rgba(20,18,15,.38)}',
   /* 첫 화면만 모드(기본) — 흰 알약. 배경 그림 위에서도 구글 검색창처럼 또렷하게 */
   'html.nn-bgmode-hero:not(.nn-bgscroll-dark) .lx-find{background:#fff;border-color:rgba(20,18,15,.14);box-shadow:0 1px 2px rgba(20,18,15,.06),0 4px 16px -4px rgba(20,18,15,.18)}',
@@ -758,7 +774,12 @@
     var shown = state.shown;
     var anim = x.anim ? ' lq-in' : '';
     var act, keys;
-    if (!shown){
+    var editing = shown && state.edit === cur.id;
+    if (editing){
+      /* 뜻 고치기 (2026-12-02) — 같은 칸 · 같은 높이 안에서. 단추 줄은 [저장] [취소] */
+      act = '<button type="button" class="lq-b lq-esave">저장</button><button type="button" class="lq-b lq-ecancel sub">취소</button>';
+      keys = '<b>Enter</b> 저장 · <b>Esc</b> 취소';
+    } else if (!shown){
       act = '<button type="button" class="lq-b lq-show">정답 보기</button>'
         + (state.practice ? '<button type="button" class="lq-b lq-next sub">다음 →</button>' : '');
       keys = '자판 <b>Space</b> 정답 보기' + (state.practice ? ' · <b>→</b> 다음' : '') + (undoStack.length ? ' · <b>Z</b> 되돌리기' : '') + (big ? ' · <b>Esc</b> 작게' : ' · <b>F</b> 크게');
@@ -771,7 +792,7 @@
         var nm = { again:'다시', hard:'어려움', good:'알맞음', easy:'쉬움' }[g];
         return '<button type="button" class="lq-r" data-g="' + g + '" data-k="' + (i + 1) + '">' + nm + '<small>' + label(pa[g].ivl) + '</small></button>';
       }).join('') + '</div>';
-      keys = '자판 <b>1</b>~<b>4</b> 평가 · <b>Space</b> 알맞음' + (undoStack.length ? ' · <b>Z</b> 되돌리기' : '');
+      keys = '자판 <b>1</b>~<b>4</b> 평가 · <b>Space</b> 알맞음 · <b>E</b> 뜻 고치기' + (undoStack.length ? ' · <b>Z</b>' : '');
     }
     var pl = state.pset ? practicePool().length : 0;
     var tags = (tagName ? '<span class="lq-tag">' + esc(tagName) + '</span>' : '')
@@ -780,7 +801,10 @@
       + '<div class="lq-stage">'
       +   metaRow(tags)
       +   '<div class="lq-term' + termSize(cur.title) + '"><span class="' + anim.trim() + '">' + esc(cur.title) + '</span></div>'
-      +   '<div class="lq-def' + (shown ? ' show' : '') + '"><div class="lq-dsc"><span class="' + ((shown && x.justShown) || anim ? 'lq-in' : '') + '">' + (shown ? esc(def) : '뜻을 떠올려 보세요 · 누르면 정답') + '</span></div></div>'
+      +   (editing
+            ? '<div class="lq-def show lq-editing"><textarea class="lq-edit" spellcheck="false" aria-label="뜻 고치기">' + esc(state.editText != null ? state.editText : def) + '</textarea></div>'
+            : '<div class="lq-def' + (shown ? ' show' : '') + '"><div class="lq-dsc"><span class="' + ((shown && x.justShown) || anim ? 'lq-in' : '') + '">' + (shown ? esc(def) : '뜻을 떠올려 보세요 · 누르면 정답') + '</span></div>'
+              + (shown ? '<button type="button" class="lq-pen" title="뜻 고치기 (자판 E)" aria-label="뜻 고치기">✎</button>' : '') + '</div>')
       +   '<div class="lq-act">' + act + '</div>'
       +   '<div class="lq-kbd">' + keys + '</div>'
       + '</div>';
@@ -930,7 +954,7 @@
       /* 헷갈린 단어 연습 — 무작위가 아니라 차례로 돈다 */
       state.pidx = ((state.pidx || 0) + 1) % all.length; pick = all[state.pidx];
     } else if (all.length > 1){ var guard = 0; while (pick === state.cur && guard++ < 20) pick = all[Math.floor(Math.random() * all.length)]; }
-    state.cur = pick; state.shown = false; state.anim = true; state.at = Date.now(); refresh();
+    state.cur = pick; state.shown = false; state.edit = null; state.editText = null; state.anim = true; state.at = Date.now(); refresh();
   }
   function startPractice(ids){
     state.practice = true; state.pset = (ids && ids.length) ? ids.slice() : null; state.pidx = 0;
@@ -956,6 +980,23 @@
     if (back) back.onclick = function(e){ e.stopPropagation(); state.practice = false; state.pset = null; state.cur = null; state.shown = false; state.at = Date.now(); refresh(); };
     var un = gp.querySelector('.lq-undo');
     if (un) un.onclick = function(e){ e.stopPropagation(); doUndo(); };
+    /* 뜻 고치기 */
+    var pen = gp.querySelector('.lq-pen');
+    if (pen) pen.onclick = function(e){ e.stopPropagation(); startEdit(); };
+    var ta = gp.querySelector('.lq-edit');
+    if (ta){
+      ta.addEventListener('input', function(){ state.editText = ta.value; });
+      ta.addEventListener('keydown', function(e){
+        if (e.isComposing || e.keyCode === 229) return;          /* 한글 조합 중의 Enter 는 글자 확정 */
+        if (e.key === 'Enter'){ e.preventDefault(); e.stopPropagation(); saveEdit(ta.value); }
+        else if (e.key === 'Escape' || e.key === 'Esc'){ e.preventDefault(); e.stopPropagation(); cancelEdit(); }
+      });
+      ta.addEventListener('click', function(e){ e.stopPropagation(); });
+    }
+    var es = gp.querySelector('.lq-esave');
+    if (es) es.onclick = function(e){ e.stopPropagation(); var t = gp.querySelector('.lq-edit'); saveEdit(t ? t.value : state.editText); };
+    var ec = gp.querySelector('.lq-ecancel');
+    if (ec) ec.onclick = function(e){ e.stopPropagation(); cancelEdit(); };
     /* 크게 보기 */
     var zm = gp.querySelector('.lq-zoom');
     if (zm) zm.onclick = function(e){ e.stopPropagation(); if (focusOn) closeFocus(); else openFocus(); };
@@ -967,12 +1008,40 @@
     if (tg) tg.onclick = function(e){ e.stopPropagation(); startPractice(trickyToday().map(function(o){ return o.n.id; })); };
   }
   function grade(g){
-    if (!state.cur || state.practice || !state.shown) return;
+    if (!state.cur || state.practice || !state.shown || state.edit) return;
     state.pset = null;
     var snap = snapshot(state.cur);
     snap.log = rate(state.cur, g) || null;
     undoStack.push(snap); if (undoStack.length > 20) undoStack.shift();
     state.cur = null; state.shown = false; state.at = Date.now();
+    refresh();
+  }
+  /* ── 퀴즈에서 바로 뜻 고치기 (2026-12-02 · 회장님이 고른 제안) ──
+     정답을 펼친 뒤 뜻 칸 오른쪽 위 [✎](자판 E) → 같은 칸이 고치는 칸이 된다(높이 그대로). Enter 저장 · Esc 취소.
+     단어 카드와 같은 순수 글자로 저장(카드의 뜻 칸도 바로 맞춘다) — 평가는 그대로 이어서 하면 된다. */
+  function startEdit(){
+    if (!state.cur || !state.shown) return;
+    state.edit = state.cur.id; state.editText = plain(state.cur.content); state.at = Date.now();
+    refresh();
+    setTimeout(function(){
+      var host = focusOn ? document.getElementById('lqFocusHost') : document.getElementById('lexQuizHost');
+      var t = host && host.querySelector('.lq-edit');
+      if (t){ try { t.focus({ preventScroll: true }); } catch(e) { t.focus(); } t.setSelectionRange(t.value.length, t.value.length); }
+    }, 0);
+  }
+  function cancelEdit(){ state.edit = null; state.editText = null; state.at = Date.now(); refresh(); }
+  function saveEdit(text){
+    var n = state.cur, k = KN();
+    if (!n || !k || state.edit !== n.id){ cancelEdit(); return; }
+    text = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();   /* 카드 뜻 칸과 같은 한 줄 글 */
+    if (!text){ if (window.__nnToast) window.__nnToast('뜻이 비어 있어요 — 한 줄이라도 적어 주세요', { kind: 'del' }); return; }
+    if (text !== plain(n.content)){
+      try { k.update('lexicon', n.id, 'content', text); } catch(e) { n.content = text; try { k.save(); } catch(x) {} }
+      /* 아래 단어 카드의 뜻 칸도 바로 */
+      try { var c = document.getElementById('item-' + n.id), d = c && c.querySelector('.lex-def'); if (d && document.activeElement !== d) d.textContent = text; } catch(e) {}
+      if (window.__nnToast) window.__nnToast('✓ \'' + String(n.title || '').slice(0, 24) + '\' 뜻을 고쳤어요');
+    }
+    state.edit = null; state.editText = null; state.at = Date.now();
     refresh();
   }
   function doUndo(){
@@ -999,6 +1068,10 @@
     if (!focusOn){
       var r = document.getElementById('lexQuizHost').getBoundingClientRect();
       if (r.bottom < 40 || r.top > window.innerHeight - 40) return;
+    }
+    if (state.edit) return;                       /* 뜻을 고치는 동안은 퀴즈 자판을 쉰다 */
+    if (state.shown && state.cur && (e.key === 'e' || e.key === 'E' || e.code === 'KeyE') && !e.repeat){
+      e.preventDefault(); e.stopImmediatePropagation(); startEdit(); return;
     }
     if ((e.key === 'f' || e.key === 'F' || e.code === 'KeyF') && !e.repeat){
       e.preventDefault(); e.stopImmediatePropagation(); if (focusOn) closeFocus(); else openFocus(); return;
@@ -1114,7 +1187,27 @@
     });
     markToday(list, byId, t);
     decorateXp(list);
+    addTopButtons(list, byId);
     searchMine();
+  }
+  /* 칸 맨 위에도 [＋ 새 용어·개념 추가] (2026-12-02 · 회장님: "추가 버튼이 가장 하단에 있어 나중에 불편할 것 같다 — 위에도 하나")
+     새 카드는 원래도 칸의 맨 앞(기본 정렬)에 생기므로 위 단추 바로 아래에 나온다. 카드가 4장 이상인 칸에만(적으면 아래 단추가 가깝다). */
+  var TOP_MIN = 4;
+  function addTopButtons(list, byId){
+    Array.prototype.forEach.call(list.children, function(g){
+      if (!g.classList || !g.classList.contains('note-group')) return;
+      var body = null; for (var x = g.firstElementChild; x; x = x.nextElementSibling){ if (x.classList.contains('note-group-body')){ body = x; break; } }
+      if (!body) return;
+      var ic = g.querySelector('.note-group-header [data-gicon]'), gid = ic ? ic.getAttribute('data-gicon') : '';
+      var n = 0; if (gid) Object.keys(byId).forEach(function(id){ if (byId[id].groupId === gid) n++; });
+      var top = body.firstElementChild && body.firstElementChild.classList.contains('lx-add-top') ? body.firstElementChild : null;
+      if (!gid || n < TOP_MIN){ if (top) top.remove(); return; }
+      if (top) return;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'kanban-add-btn lx-add-top';
+      b.innerHTML = '&#43; 새 용어·개념 추가'; b.title = '이 칸 맨 위에 새 단어 카드를 만듭니다';
+      b.onclick = function(e){ e.stopPropagation(); var k = KN(); if (k) k.create('lexicon', gid); };
+      body.insertBefore(b, body.firstChild);
+    });
   }
   /* 오늘 넣은 단어에 작은 'today' (2026-11-26 · 회장님: "오늘 새로 넣은 단어에 today 라고 작게 붙여 주면 귀여울 것 같다")
      넣은 날 = 카드를 만들 때 적힌 date('2026.11.26 09:12' — 단어장은 고쳐도 date 가 바뀌지 않는다), 없으면 id 의 13자리 시각.

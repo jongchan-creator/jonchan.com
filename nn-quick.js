@@ -24,6 +24,11 @@
       휴대폰(≤768px): 두 칸 격자 — 오늘 일기 쓰기는 한 줄 전체, 나머지는 두 개씩(홀수로 남으면 마지막이 한 줄 전체) · 키캡 숨김.
       '움직임 줄이기' 설정이면 떠오르기 · 빛 없음.
 
+   2026-12-02 v6 — '완전 심플하게 · 시계처럼 금빛 각인 + 네온 · 작게 · 올리면 살짝 설명'(회장님)
+      카드를 걷고 글자 단추만: 오늘 일기 · 한 줄 담기 · 단어 찾기 · 이어 쓰기 · 돌아볼 것 n (높이 28px · 12px)
+      금빛 글자 + 새긴 듯한 검은 그림자 · 올리면 시계 숫자 같은 네온 · 사이사이 금빛 세로 선 · 오늘 일기 앞 숨 쉬는 점.
+      지금 상태와 단축키는 마우스를 올리면(0.12초 뒤) 아래로 살짝 뜨는 설명에 — 휴대폰은 설명 없이 바로 실행.
+
    로딩 순서: … → nn-polish.js → nn-quick.js → nn-route.js → nn-notes.js
    ══════════════════════════════════════════════════════════════════ */
 (function(){
@@ -186,68 +191,59 @@
     clock: SV + '<circle cx="8" cy="8.4" r="5.2"/><path d="M8 5.6v2.8l1.9 1.2"/><path d="M6.4 1.9h3.2"/></svg>'
   };
   var G = '232,196,126';   /* 사이트 금빛 */
+  /* 2026-12-02 v6 — '완전 심플하게 · 위의 시계처럼 금빛 각인 + 네온 · 작게 · 올리면 살짝 설명'(회장님)
+     상자 · 아이콘 타일 · 둘째 줄 · 키캡을 모두 걷고, 시계 줄의 ARCHIVE 글자와 같은 말씨로 글자만 남긴다.
+       · 금빛 글자(12px) + 아래로 겹친 검은 그림자(새긴 듯한 깊이) + 은은한 금빛 번짐 — 올리면 시계 숫자처럼 네온이 켜진다
+       · 사이사이 시계 줄과 같은 금빛 세로 선 · 오늘 일기 앞에는 시계의 숨 쉬는 점
+       · 지금 상태(오늘 몇 자 · 내 사전 몇 단어 · 마지막 글 · 밀린 것)와 단축키는 올렸을 때 아래로 살짝 뜨는 설명에 */
+  var GOLD_TS = '0 1px 0 #000,0 2px 0 #000,0 3px 0 rgba(0,0,0,.92),0 4px 1px rgba(0,0,0,.85),0 6px 12px rgba(0,0,0,.95),0 10px 24px rgba(0,0,0,.8),0 0 16px rgba(201,169,110,.5)';
+  var NEON_TS = '0 0 1px rgba(255,250,230,.95),0 0 5px rgba(255,226,160,.9),0 0 12px rgba(255,196,96,.7),0 0 26px rgba(240,155,45,.45),0 1px 0 #000,0 2px 0 #000,0 3px 0 rgba(0,0,0,.92),0 6px 13px rgba(0,0,0,.95)';
   var CSS = [
-  '#nnQuick{display:flex;flex-wrap:wrap;gap:9px;margin-top:18px;max-width:min(94vw,1180px);pointer-events:auto;',
-  '  opacity:0;transform:translateY(4px);transition:opacity .5s ease,transform .6s cubic-bezier(.2,.7,.2,1)}',
+  '#nnQuick{display:flex;flex-wrap:wrap;align-items:center;row-gap:4px;margin-top:14px;max-width:min(94vw,760px);pointer-events:auto;',
+  '  opacity:0;transform:translateY(3px);transition:opacity .7s ease,transform .8s cubic-bezier(.2,.7,.2,1)}',
   '#nnQuick.show{opacity:1;transform:none}',
-  /* 카드 — 어두운 유리(밝은 사진 위에서도 글자가 읽히게) + 위쪽 빛 한 줄 + 아래 깊은 그림자 */
-  '#nnQuick .nq-b{position:relative;overflow:hidden;height:50px;max-width:300px;display:inline-flex;align-items:center;gap:10px;padding:0 13px 0 9px;margin:0;',
-  '  border-radius:14px;cursor:pointer;text-align:left;white-space:nowrap;-webkit-appearance:none;appearance:none;',
-  '  font-family:\'Pretendard\',\'Noto Sans KR\',-apple-system,sans-serif;color:#f4f0e8;text-shadow:none;',
-  '  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015)),linear-gradient(180deg,rgba(20,20,26,.6),rgba(10,10,14,.5));',
-  '  border:1px solid rgba(255,255,255,.14);',
-  '  -webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);',
-  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 14px 32px -20px rgba(0,0,0,.95);',
-  '  transition:transform .28s cubic-bezier(.2,.8,.2,1),border-color .22s ease,background .22s ease,box-shadow .28s ease}',
-  '#nnQuick .nq-b:hover{transform:translateY(-2px);border-color:rgba(' + G + ',.45);background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.03)),linear-gradient(180deg,rgba(26,26,32,.66),rgba(12,12,16,.56));',
-  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.13),0 18px 36px -20px rgba(0,0,0,.95),0 10px 28px -16px rgba(' + G + ',.42)}',
-  '#nnQuick .nq-b:active{transform:translateY(0) scale(.985);transition-duration:.08s}',
-  '#nnQuick .nq-b:focus-visible{outline:none;border-color:rgba(' + G + ',.85);box-shadow:0 0 0 3px rgba(' + G + ',.25)}',
-  /* 왼쪽 아이콘 타일 */
-  '#nnQuick .nq-ic{flex:none;width:32px;height:32px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:rgba(255,255,255,.92);',
-  '  background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.035));border:1px solid rgba(255,255,255,.14);',
-  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:background .22s ease,color .22s ease,border-color .22s ease}',
-  '#nnQuick .nq-ic svg{width:16px;height:16px}',
-  '#nnQuick .nq-b:hover .nq-ic{color:#fff3d6;border-color:rgba(' + G + ',.4);background:linear-gradient(145deg,rgba(' + G + ',.3),rgba(' + G + ',.06))}',
-  /* 두 줄 글 */
-  '#nnQuick .nq-tx{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}',
-  '#nnQuick .nq-tx b{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;line-height:1.15;letter-spacing:-.01em;color:#f7f3eb;white-space:nowrap}',
-  '#nnQuick .nq-tx i{display:block;font-style:normal;font-size:10.5px;font-weight:400;line-height:1.2;color:rgba(255,255,255,.52);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}',
-  '#nnQuick .nq-n{min-width:18px;height:17px;padding:0 5px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;',
-  '  font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums;color:#1d1608;background:linear-gradient(145deg,#f4dfa9,#d4ae6a)}',
-  /* 키캡 */
-  '#nnQuick kbd{flex:none;align-self:center;margin-left:4px;font-family:\'JetBrains Mono\',ui-monospace,Consolas,monospace;font-size:9.5px;font-weight:600;line-height:1;',
-  '  color:rgba(255,255,255,.6);padding:3px 5px 3.5px;border-radius:5px;background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.03));',
-  '  border:1px solid rgba(255,255,255,.17);box-shadow:0 1px 0 rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.1)}',
-  /* 오늘 일기 쓰기 — 금빛 카드 · 금빛 타일 · 지날 때 빛 한 번 */
-  '#nnQuick .nq-b.pri{background:linear-gradient(135deg,rgba(' + G + ',.32),rgba(' + G + ',.1) 58%,rgba(' + G + ',.03)),linear-gradient(180deg,rgba(26,22,14,.66),rgba(12,10,7,.56));border-color:rgba(' + G + ',.55);',
-  '  box-shadow:inset 0 1px 0 rgba(255,240,205,.24),0 14px 34px -20px rgba(0,0,0,.95),0 10px 30px -18px rgba(' + G + ',.55)}',
-  '#nnQuick .nq-b.pri:hover{border-color:rgba(' + G + ',.85);background:linear-gradient(135deg,rgba(' + G + ',.42),rgba(' + G + ',.14) 58%,rgba(' + G + ',.04)),linear-gradient(180deg,rgba(30,25,15,.7),rgba(14,12,8,.6))}',
-  '#nnQuick .nq-b.pri .nq-ic{color:#2a1d07;border-color:rgba(255,240,205,.6);background:linear-gradient(145deg,#f8e6b8,#c9a25f);',
-  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 5px 14px -6px rgba(' + G + ',.9)}',
-  '#nnQuick .nq-b.pri .nq-tx b{color:#fff4d9}',
-  '#nnQuick .nq-b.pri .nq-tx i{color:rgba(255,236,200,.68)}',
-  '#nnQuick .nq-b.pri kbd{color:rgba(255,240,210,.78);border-color:rgba(' + G + ',.42);background:linear-gradient(180deg,rgba(' + G + ',.22),rgba(' + G + ',.06))}',
-  '#nnQuick .nq-b.pri::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:38%;pointer-events:none;opacity:0;transform:skewX(-18deg);',
-  '  background:linear-gradient(100deg,transparent,rgba(255,244,214,.26),transparent)}',
-  '#nnQuick .nq-b.pri:hover::after{animation:nqSheen .95s cubic-bezier(.3,.6,.3,1) forwards}',
-  '@keyframes nqSheen{0%{left:-45%;opacity:1}100%{left:125%;opacity:1}}',
-  /* 이어 쓰기 — 글 제목이 길면 줄임 */
-  '#nnQuick .nq-b[data-act="cont"] .nq-tx i{max-width:220px;color:rgba(255,255,255,.62)}',
-  /* 나타날 때 — 카드가 차례로 (뒤 상태를 잡지 않아 마우스 떠오르기와 겹치지 않는다) · 처음 한 번만(nq-done 뒤에는 글이 바뀌어도 다시 떠오르지 않음) */
-  '#nnQuick.show:not(.nq-done) .nq-b{animation:nqIn .7s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i,0) * 70ms + 60ms)}',
-  '@keyframes nqIn{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:none}}',
-  /* 휴대폰 — 두 칸 격자 */
-  '@media (hover:none),(max-width:768px){#nnQuick kbd{display:none}}',
+  '#nnQuick .nq-b{position:relative;display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 14px;margin:0;border:0;border-radius:0;background:none;box-shadow:none;cursor:pointer;',
+  '  -webkit-appearance:none;appearance:none;white-space:nowrap;font:600 12px/1 \'Pretendard\',\'Noto Sans KR\',-apple-system,sans-serif;letter-spacing:.05em;',
+  '  color:rgba(236,214,160,.96);text-shadow:' + GOLD_TS + ';transition:color .28s ease,text-shadow .28s ease}',
+  '#nnQuick .nq-b:first-child{padding-left:0}',
+  /* 사이 선 — 시계 줄의 .clk-div 와 같은 금빛 세로 선 */
+  '#nnQuick .nq-b + .nq-b::before{content:"";position:absolute;left:0;top:50%;width:1px;height:13px;margin-top:-6.5px;background:linear-gradient(180deg,transparent,rgba(201,169,110,.5),transparent)}',
+  '#nnQuick .nq-ic{display:inline-flex;flex:none;color:#e8cb92;filter:drop-shadow(0 1px 0 #000) drop-shadow(0 2px 1px rgba(0,0,0,.9)) drop-shadow(0 0 4px rgba(232,203,146,.5));transition:color .28s ease,filter .28s ease}',
+  '#nnQuick .nq-ic svg{width:13px;height:13px}',
+  '#nnQuick .nq-dot{flex:none;width:5px;height:5px;border-radius:50%;background:#e8cb92;box-shadow:0 0 7px rgba(232,203,146,.9),0 0 16px rgba(201,169,110,.5);animation:nqDot 5.4s ease-in-out infinite}',
+  '@keyframes nqDot{0%,100%{opacity:.95;transform:scale(1)}50%{opacity:.45;transform:scale(.82)}}',
+  '#nnQuick .nq-n{font:400 13px/1 \'Share Tech Mono\',\'Chakra Petch\',monospace;letter-spacing:.06em;color:#ffdf9c;-webkit-text-fill-color:#ffdf9c;text-shadow:' + NEON_TS + '}',
+  /* 올리면 — 시계 숫자처럼 네온이 켜진다 */
+  '#nnQuick .nq-b:hover,#nnQuick .nq-b:focus-visible{color:#ffe6ae;text-shadow:' + NEON_TS + '}',
+  '#nnQuick .nq-b:hover .nq-ic,#nnQuick .nq-b:focus-visible .nq-ic{color:#ffe3a6;filter:drop-shadow(0 1px 0 #000) drop-shadow(0 0 4px rgba(255,226,160,.95)) drop-shadow(0 0 10px rgba(255,190,90,.7))}',
+  '#nnQuick .nq-b:focus-visible{outline:none}',
+  '#nnQuick .nq-b:active{color:#fff0c8}',
+  /* 살짝 뜨는 설명 — 올린 지 0.12초 뒤 · 아래로 · 시계 달력과 같은 어두운 판 + 금빛 테두리 */
+  '#nnQuick .nq-pop{position:absolute;left:14px;top:calc(100% + 9px);z-index:40;width:max-content;min-width:150px;max-width:280px;box-sizing:border-box;padding:9px 12px 10px;border-radius:10px;',
+  '  background:rgba(16,13,9,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(201,169,110,.38);',
+  '  box-shadow:0 16px 36px -14px rgba(0,0,0,.95),0 0 22px -8px rgba(232,196,126,.45);',
+  '  font:400 11.5px/1.55 \'Pretendard\',sans-serif;letter-spacing:0;color:rgba(255,246,228,.86);text-shadow:none;white-space:normal;text-align:left;',
+  '  opacity:0;visibility:hidden;transform:translateY(-4px);pointer-events:none;',
+  '  transition:opacity .18s ease,transform .24s cubic-bezier(.2,.8,.2,1),visibility 0s linear .24s}',
+  '#nnQuick .nq-b:first-child .nq-pop{left:0}',
+  '#nnQuick .nq-pop::before{content:"";position:absolute;left:16px;top:-5px;width:8px;height:8px;background:rgba(16,13,9,.96);border-left:1px solid rgba(201,169,110,.38);border-top:1px solid rgba(201,169,110,.38);transform:rotate(45deg)}',
+  '#nnQuick .nq-pop b{display:block;margin-bottom:2px;font-weight:700;font-size:12px;letter-spacing:.02em;color:#f3dca6}',
+  '#nnQuick .nq-pop em{display:block;font-style:normal;color:rgba(255,246,228,.6);margin-top:3px;font-size:10.5px}',
+  '#nnQuick .nq-pop kbd{display:inline-block;margin-left:4px;padding:1px 5px 2px;border-radius:4px;border:1px solid rgba(201,169,110,.45);background:rgba(232,196,126,.1);',
+  '  font:600 10px/1.2 \'JetBrains Mono\',ui-monospace,Consolas,monospace;color:#f3dca6;vertical-align:1px}',
+  '@media (hover:hover){#nnQuick .nq-b:hover .nq-pop{opacity:1;visibility:visible;transform:none;transition-delay:.12s,.12s,0s}}',
+  '#nnQuick .nq-b:focus-visible .nq-pop{opacity:1;visibility:visible;transform:none;transition-delay:0s}',
+  /* 나타날 때 — 하나씩 은은하게(처음 한 번만) */
+  '#nnQuick.show:not(.nq-done) .nq-b{animation:nqIn .8s ease backwards;animation-delay:calc(var(--i,0) * 80ms + 80ms)}',
+  '@keyframes nqIn{from{opacity:0}to{opacity:1}}',
+  /* 휴대폰 — 줄바꿈되면 사이 선 대신 간격으로 · 누르기 쉬운 높이 */
   '@media (max-width:768px){',
-  '  #nnQuick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px;max-width:none;width:100%}',
-  '  #nnQuick .nq-b{max-width:none;min-width:0;height:48px;padding:0 10px 0 8px;gap:9px;border-radius:13px}',
-  '  #nnQuick .nq-b.pri{grid-column:1/-1}',
-  '  #nnQuick .nq-b:last-child:nth-child(even){grid-column:1/-1}',
-  '  #nnQuick .nq-ic{width:30px;height:30px;border-radius:9px}',
-  '  #nnQuick .nq-tx i,#nnQuick .nq-b[data-act="cont"] .nq-tx i{max-width:100%}',
+  '  #nnQuick{max-width:100%;margin-top:12px;column-gap:16px;row-gap:2px}',
+  '  #nnQuick .nq-b{height:32px;padding:0}',
+  '  #nnQuick .nq-b + .nq-b::before{display:none}',
   '}',
-  '@media (prefers-reduced-motion: reduce){#nnQuick,#nnQuick .nq-b,#nnQuick .nq-ic{transition:none}#nnQuick.show .nq-b{animation:none}#nnQuick .nq-b.pri:hover::after{animation:none}}'
+  '@media (hover:none){#nnQuick .nq-pop{display:none}}',
+  '@media (prefers-reduced-motion: reduce){#nnQuick,#nnQuick .nq-b,#nnQuick .nq-pop{transition:none}#nnQuick.show .nq-b,#nnQuick .nq-dot{animation:none}}'
   ].join('\n');
 
   function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
@@ -321,24 +317,28 @@
         else if (act === 'cont'){ var r = list(1, true)[0]; if (r) r.open(); }
         else if (act === 'due'){
           var box = document.getElementById('ddReview');
+          /* DAILY DESK 에서 REVIEW DUE 칸을 접어 두었으면 펼친 뒤 간다 — 접힌 머리만 보고 '없네' 하지 않게 (nn-desk.js) */
+          try { var dk = window.__nnDesk; if (dk && dk.folded().review) dk.fold('review'); } catch(x) {}
           if (box) { try { box.scrollIntoView({ behavior:'smooth', block:'center' }); } catch(x) { box.scrollIntoView(); } }
         }
       });
     }
     var i = 0;
-    function card(act, cls, icon, name, sub, key, extra){
-      return '<button type="button" class="nq-b' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" style="--i:' + (i++) + '"' + (extra || '') + '>'
-        + '<span class="nq-ic">' + icon + '</span>'
-        + '<span class="nq-tx"><b>' + name + '</b>' + (sub ? '<i>' + sub + '</i>' : '') + '</span>'
-        + (key ? '<kbd>' + key + '</kbd>' : '') + '</button>';
+    function card(act, cls, icon, name, pop){
+      return '<button type="button" class="nq-b' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" style="--i:' + (i++) + '">'
+        + (icon ? '<span class="nq-ic">' + icon + '</span>' : '')
+        + '<span class="nq-lb">' + name + '</span>'
+        + '<span class="nq-pop" role="tooltip">' + pop + '</span></button>';
     }
-    var html = card('daily', 'pri', ICON.pen, '오늘 일기 쓰기', esc(dailySub()), 'D')
-      + card('cap', '', ICON.plus, '한 줄 담기', '생각을 오늘 일기 끝에', 'N')
-      + card('find', '', ICON.find, '단어 찾기', esc(findSub()), 'L');
+    var lexN = 0; try { var kk = KN(); lexN = ((kk && kk.data && kk.data.lexicon) || []).length; } catch(e) {}
+    var html = card('daily', 'pri', '<i class="nq-dot" aria-hidden="true"></i>', '오늘 일기',
+                    '<b>오늘 일기 쓰기</b>' + esc(dailySub()) + '<em>단축키<kbd>D</kbd></em>')
+      + card('cap', '', ICON.plus, '한 줄 담기', '<b>한 줄 담기</b>떠오른 생각을 한 줄로 — 오늘 일기 끝에 붙어요<em>단축키<kbd>N</kbd></em>')
+      + card('find', '', ICON.find, '단어 찾기', '<b>단어 찾기</b>국어사전 · 위키백과 · 영어 사전' + (lexN ? ' — 내 사전 ' + lexN.toLocaleString() + '단어' : '') + '<em>단축키<kbd>L</kbd></em>');
     var rec = list(1, true)[0];
-    if (rec) html += card('cont', '', ICON.back, '이어 쓰기', esc(rec.title) + ' · ' + esc(ago(rec.at)), '', ' title="' + esc(rec.title) + '"');
+    if (rec) html += card('cont', '', ICON.back, '이어 쓰기', '<b>이어 쓰기</b>' + esc(rec.title) + '<em>마지막으로 연 글 · ' + esc(ago(rec.at)) + '</em>');
     var due = dueCount();
-    if (due > 0) html += card('due', '', ICON.clock, '돌아볼 것 <span class="nq-n">' + due + '</span>', esc(dueSub() || '밀린 기록을 한곳에'), '');
+    if (due > 0) html += card('due', '', ICON.clock, '돌아볼 것 <span class="nq-n">' + due + '</span>', '<b>돌아볼 것 ' + due + '</b>' + esc(dueSub() || '밀린 기록') + '<em>아래 REVIEW DUE 로</em>');
     if (row.__html !== html){ row.innerHTML = html; row.__html = html; }
 
     /* 히어로 문구가 나타난 뒤에 따라 나타난다 (인트로가 끝나기 전에는 숨어 있다) */
