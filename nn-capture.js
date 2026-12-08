@@ -1,5 +1,6 @@
 /* ══════════════════════════════════════════════════════════════════
    NEWNORMAL — 한 줄 담기 · 고른 낱말 바로 찾기 (nn-capture.js)   2026-11 신설
+   2026-12-08 v4 — 글에서 고른 낱말을 저장할 때 이미 내 사전에 있는 말이면 새로 만들지 않고 알린다(nn-lookup 의 겹침 기준).
 
    ① 어디서든 한 줄 담기 (개선제안 S-4)
       N 키(또는 검색창의 "한 줄 담기", 홈의 [담기] 버튼)를 누르면 작은 입력창이 뜬다.
@@ -284,6 +285,8 @@
 
   var results = [];
   function mineOf(q){
+    /* 띄어쓰기 · 대소문자 · 괄호를 무시하고 같은 말이면 '내 사전' — LOOK UP 과 같은 기준(2026-12-08) */
+    var L = window.__nnLookup; if (L && L.dup){ try { return L.dup(q) || null; } catch(e) {} }
     var k = KN(), a = (k && k.data && k.data.lexicon) || [], t = q.toLowerCase();
     for (var i = 0; i < a.length; i++){ if (String(a[i].title || '').trim().toLowerCase() === t) return a[i]; }
     return null;
@@ -337,6 +340,8 @@
       if (R && R.add && selSrc && selSrc.type && selSrc.id)
         R.add(R.makeRef('note', 'lexicon', note.id), R.makeRef('note', selSrc.type, selSrc.id), '글에서 찾은 낱말');
     } catch(err) {}
+    /* 이미 내 사전에 있는 말이면 새로 만들지 않았다(2026-12-08 §0-AT — nn-lookup 의 겹침 검사) — 그 카드와 글만 잇는다 */
+    if (note.dup){ b.textContent = '✓ 이미 내 사전에 있어요 · 글과 이어 둠'; b.classList.add('done'); toast('📇 “' + esc(note.title) + '” 은(는) 이미 내 사전에 있어요 — 새로 만들지 않고 글과 이어 두었어요'); return; }
     b.textContent = '✓ 용어집에 저장됨 · 글과 이어 둠'; b.classList.add('done');
     toast('📇 “' + esc(note.title) + '” 용어집에 저장');
   }

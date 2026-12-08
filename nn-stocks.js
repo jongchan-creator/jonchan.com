@@ -44,6 +44,14 @@
      · window.__nnThesisGo(id) — 다른 곳(홈 REVIEW DUE · 검색창 · FLOW · 맥락 · 종목 한 장 · 리서치 · 일지)에서 논거를 열면
        그 종목 페이지로 와서 카드를 보여 준다. 목록에 없는 종목이면 추가 창을 띄운다.
      · 왼쪽 목록에 논거 표시(상태 색 '논거') · '목록에 없는 종목' 칩에 논거만 있는 종목도.
+   2026-12-08 v4 — 공부 노트 → 노션식 '공부 페이지' 한 장 (회장님 · §0-AT)
+     · 종목마다 페이지 하나. 종목을 고르면 미리보기(제목 · 처음 쓴 날 · 마지막 고친 때 · 글자 수 · 처음 쓴 날 주가 → 지금 · 목차 · 첫머리).
+       누르면 페이지 — 그동안 차트 · 재무 · 뉴스는 화면 밖으로 감추고 페이지만 길게(80vh). [← 페이지 닫기]로 돌아온다.
+     · 없으면 [빈 페이지로 시작] · [기본 틀로 시작]. 예전처럼 여러 편이면 가장 최근에 고친 것이 페이지 + [한 페이지로 합치기](되돌리기).
+     · 목록의 RESEARCH 단추는 걷음 — 예전 RESEARCH 자료가 있으면 미리보기 아래 [페이지로 옮기기] · [따로 보기].
+     · STOCK SNAPSHOT 은 '처음 쓴 날 주가'(그날만 새로 받고 뒤로는 그대로) · '지금' · '처음 쓴 뒤 +x%'.
+     · window.__nnStocks 에 page(tk) · openPage(tk) · createPage(tk, 틀) · merge(tk) · moveIntel(tk) · intel(tk) · inPage()
+       newNote() · write(tk)(종목 한 장의 [공부 노트 쓰기])는 이제 그 종목 페이지를 연다(없으면 만든다).
    로딩 순서: … → nn-backup.js → nn-stocks.js → nn-daily.js → … → nn-notes.js
    ══════════════════════════════════════════════════════════════════════ */
 (function(){
@@ -171,42 +179,106 @@
     return b ? (b.length > 60 ? b.slice(0, 60) + '…' : b) : '제목 없는 노트';
   }
 
-  /* ══════════ 노트 머리 · 카드 목록 — 고른 종목 것만 ══════════ */
+  /* ══════════ 공부 페이지 — 종목마다 한 장 (2026-12-08 v4 · 노션의 페이지처럼) ══════════
+     회장님: "공부 노트를 투자 일기처럼 날짜마다 여러 편 쓴다기보다는 노션의 페이지처럼 하나로 집약된 페이지로"
+       · 종목을 고르면: 투자 논거 카드 → 공부 페이지 미리보기(제목 · 처음 쓴 날 · 마지막 고친 때 · 글자 수 · 처음 쓴 날 주가 → 지금 ·
+         목차(제목 줄) · 첫머리) → 차트 · 재무 · 뉴스.  미리보기를 누르거나 [페이지 열기] → 페이지.
+       · 페이지를 열면 차트 · 재무 · 뉴스는 감추고(화면 밖으로 — 트레이딩뷰 크기를 잃지 않게) 페이지만 길게. [← 페이지 닫기]로 돌아온다.
+       · 페이지가 없으면 [빈 페이지로 시작] · [기본 틀로 시작](제목 줄: 한 줄 요약 · 사업 구조 · 숫자와 실적 · 경쟁과 해자 · 위험 · 읽은 자료 · 내 생각).
+       · 예전처럼 한 종목에 노트가 여러 편이면 — 가장 최근에 고친 것을 페이지로 보여 주고 '한 페이지로 합치기'(오래된 것부터
+         제목 줄 + 그 노트의 날짜와 함께 차례로 · 맥락 연결도 옮김 · 되돌리기 있음). 합치기 전에는 다른 노트도 눌러 열 수 있다.
+       · 목록의 RESEARCH 단추는 걷었다 — 예전 RESEARCH 자료(메모 · 뉴스 · 영상 · 사진)가 있으면 페이지 미리보기 아래 한 줄:
+         [페이지로 옮기기](맨 아래 '예전 RESEARCH 자료' 칸으로) · [따로 보기](예전 서랍). 옮긴 뒤에도 원래 자료는 지우지 않는다. */
+  function mtimeOf(n){
+    var t = +n.mtime || 0;
+    if (!t){ var m = /^(\d{4})[.\-](\d{1,2})[.\-](\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?/.exec(String(n.date || '')); if (m) t = new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 12), +(m[5] || 0)).getTime() || 0; }
+    return t;
+  }
+  /* 그 종목의 페이지 — 여러 편이면 가장 최근에 고친 것 */
+  function pageOf(tk){
+    var a = notesOf(tk);
+    if (!a.length) return null;
+    return a.slice().sort(function(x, y){ return mtimeOf(y) - mtimeOf(x) || String(y.id).localeCompare(String(x.id)); })[0];
+  }
+  function heads(html){
+    var out = [], re = /<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/gi, m;
+    while ((m = re.exec(String(html || ''))) && out.length < 12){ var t = text(m[2]); if (t) out.push(t.length > 28 ? t.slice(0, 28) + '…' : t); }
+    return out;
+  }
+  function ago(ms){
+    if (!ms) return '';
+    var d = Math.max(0, Date.now() - ms), m = Math.floor(d / 60000);
+    if (m < 1) return '방금'; if (m < 60) return m + '분 전';
+    var h = Math.floor(m / 60); if (h < 24) return h + '시간 전';
+    var dd = Math.floor(h / 24); if (dd < 30) return dd + '일 전';
+    return Math.floor(dd / 30) + '달 전';
+  }
+  function dotDay(day){ var p = String(day || '').split('-'); return p.length === 3 ? p[0] + '.' + p[1] + '.' + p[2] : ''; }
+  function pageTitle(n){ var t = String(n && n.title || '').trim(); return t || (up(n && n.tk) + ' 공부 노트'); }
+  function inPage(){ var k = KN(); return !!(k && k.activeIds && k.activeIds[T] && find(k.activeIds[T])); }
+  /* 페이지를 연 동안 — 차트 · 재무 · 뉴스를 감춘다 */
+  function setMode(on){
+    var d = document.querySelector('#page-stock .hold-detail');
+    if (d && d.classList.contains('stk-page') !== !!on) d.classList.toggle('stk-page', !!on);
+  }
+
   function paintHead(){
     var h = document.getElementById('stkHead'); if (!h) return;
-    var k = KN(), it = curItem(), editing = !!(k && k.activeIds && k.activeIds[T]);
-    var html;
-    if (!it) html = '<div class="sh-l"><b>공부 노트</b></div>';
+    var it = curItem(), html;
+    if (!it) html = '<div class="sh-l"><b>공부 페이지</b></div>';
     else {
-      var n = notesOf(it.tk).length;
-      html = '<div class="sh-l"><b>공부 노트</b><span class="sh-tk">' + esc(up(it.tk)) + (it.nm && up(it.nm) !== up(it.tk) ? ' · ' + esc(it.nm) : '') + '</span>'
-        + '<span class="sh-n">' + n + '편</span>' + (heldMap()[up(it.tk)] ? '<span class="sh-own">보유 중</span>' : '') + '</div>'
-        + (editing ? '' : '<button type="button" class="sh-new" data-act="new">＋ 새 노트</button>');
+      var tk = up(it.tk), pg = pageOf(tk), n = notesOf(tk).length;
+      html = '<div class="sh-l"><b>공부 페이지</b><span class="sh-tk">' + esc(tk) + (it.nm && up(it.nm) !== tk ? ' · ' + esc(it.nm) : '') + '</span>'
+        + (heldMap()[tk] ? '<span class="sh-own">보유 중</span>' : '')
+        + (pg && pg.day ? '<span class="sh-n">처음 쓴 날 ' + esc(when(pg.day)) + '</span>' : '')
+        + (n > 1 ? '<span class="sh-n sh-many">노트 ' + n + '편</span>' : '') + '</div>';
+      /* 페이지를 연 동안 닫기는 편집기 왼쪽 위 '← 페이지 닫기' 하나로(같은 단추가 둘이면 헷갈린다) */
     }
     if (h.__h !== html){ h.innerHTML = html; h.__h = html; }
   }
-  function card(n){
-    var img = firstImg(n.content), len = text(n.content).length, cov;
-    if (img) cov = '<img src="' + esc(img) + '" alt="" loading="lazy">';
-    else {
-      var d = String(n.day || '').split('-');
-      cov = '<div class="sg-gen"><span class="sg-tk">' + esc(up(n.tk)) + '</span>'
-        + '<span class="sg-d">' + (n.day ? d[0] + '.' + d[1] + '.' + d[2] : '') + '</span></div>';
-    }
+  /* 미리보기 한 장 */
+  function preview(n){
+    var len = text(n.content).length, hs = heads(n.content), body = text(n.content.replace(/<h[1-3][^>]*>[\s\S]*?<\/h[1-3]>/gi, ' '));
     var isToday = (n.day || '') === today();
-    /* 오늘 쓴 노트는 '지금과 비교'가 늘 0% 라 붙이지 않는다 */
-    var snap = (n.snap && n.snap.p > 0) ? '<span class="sg-px"' + (isToday ? '' : ' data-p="' + n.snap.p + '"') + '>' + (isToday ? '오늘 ' : '쓴 날 ') + money(n.snap.p, n.snap.cur) + '</span>' : '';
-    return '<div class="sg-card" data-id="' + esc(n.id) + '" tabindex="0" role="button" aria-label="' + esc(heading(n)) + ' — 노트 열기">'
-      + '<div class="sg-cv">' + cov + '<span class="sg-badge" aria-hidden="true">📈</span></div>'
-      + '<div class="sg-t">' + esc(heading(n)) + '</div>'
-      + '<div class="sg-meta"><span>' + esc(when(n.day)) + '</span><i></i><span>' + (len ? len.toLocaleString() + '자' : '빈 노트') + '</span>' + (snap ? '<i></i>' + snap : '') + '</div>'
-      + '<button type="button" class="sg-del" data-del="' + esc(n.id) + '" title="노트 삭제" aria-label="노트 삭제">✕</button>'
+    var snap = (n.snap && n.snap.p > 0) ? '<span class="sp-px"' + (isToday ? '' : ' data-p="' + n.snap.p + '"') + '>' + (isToday ? '오늘 주가 ' : '처음 쓴 날 ') + money(n.snap.p, n.snap.cur) + '</span>' : '';
+    return '<div class="sp-card" data-id="' + esc(n.id) + '" tabindex="0" role="button" aria-label="' + esc(pageTitle(n)) + ' — 페이지 열기">'
+      + '<div class="sp-top"><span class="sp-ic" aria-hidden="true">📄</span><span class="sp-t">' + esc(pageTitle(n)) + '</span><span class="sp-go">페이지 열기 →</span></div>'
+      + '<div class="sp-meta">' + (n.day ? '<span>처음 쓴 날 ' + esc(dotDay(n.day)) + '</span>' : '')
+      +   (mtimeOf(n) ? '<i></i><span>마지막으로 고친 때 ' + esc(ago(mtimeOf(n))) + '</span>' : '')
+      +   '<i></i><span>' + (len ? len.toLocaleString() + '자' : '빈 페이지') + '</span>' + (snap ? '<i></i>' + snap : '') + '</div>'
+      + (hs.length ? '<div class="sp-toc"><span class="sp-tl">목차</span>' + hs.map(function(t, i){ return '<button type="button" class="sp-h" data-h="' + i + '">' + esc(t) + '</button>'; }).join('') + '</div>' : '')
+      + (body ? '<div class="sp-ex">' + esc(body.length > 260 ? body.slice(0, 260) + '…' : body) + '</div>'
+              : '<div class="sp-ex sp-ex0">아직 비어 있어요 — 눌러서 이 종목에 대해 공부한 것을 적어 보세요.</div>')
+      + '<button type="button" class="sp-del" data-del="' + esc(n.id) + '" title="이 페이지 삭제(되돌리기 있음)" aria-label="공부 페이지 삭제">✕</button>'
       + '</div>';
   }
-  /* 카드의 '쓴 날 $… → 지금 +x%' */
+  /* 예전처럼 노트가 여러 편일 때 */
+  function manyHtml(tk, pg){
+    var others = notesOf(tk).filter(function(x){ return x.id !== pg.id; });
+    if (!others.length) return '';
+    return '<div class="sp-many"><div class="sm-t"><b>이 종목 노트가 ' + (others.length + 1) + '편이에요</b> — 노션처럼 한 페이지로 모아 둘까요? 오래된 것부터 차례로, 각 노트의 제목과 날짜를 붙여 이어 붙여요.</div>'
+      + '<div class="sm-l"><span>다른 노트</span>' + others.map(function(o){ return '<button type="button" class="sm-o" data-id="' + esc(o.id) + '">' + esc(pageTitle(o)) + '<i>' + esc(when(o.day)) + '</i></button>'; }).join('') + '</div>'
+      + '<button type="button" class="sm-go" data-act="merge">한 페이지로 합치기</button></div>';
+  }
+  /* 예전 RESEARCH 서랍의 자료 */
+  function intelOf(tk){
+    var k = KN(), d = k && k.data && k.data.holdIntel && k.data.holdIntel[up(tk)];
+    if (!d || typeof d !== 'object') return null;
+    var c = { memos: (d.memos || []).length, news: (d.news || []).length, videos: (d.videos || []).length, photos: (d.photos || []).length };
+    c.all = c.memos + c.news + c.videos + c.photos;
+    c.moved = !!d.movedAt;
+    return c.all ? c : null;
+  }
+  function intelHtml(tk){
+    var c = intelOf(tk); if (!c || c.moved) return '';
+    var parts = []; if (c.memos) parts.push('메모 ' + c.memos); if (c.news) parts.push('뉴스 ' + c.news); if (c.videos) parts.push('영상 ' + c.videos); if (c.photos) parts.push('사진 ' + c.photos);
+    return '<div class="sp-intel"><span class="si-t">📑 예전 RESEARCH 자료 <b>' + parts.join(' · ') + '</b></span>'
+      + '<span class="si-a"><button type="button" data-act="intel-move">페이지로 옮기기</button><button type="button" data-act="intel-open">따로 보기</button></span></div>';
+  }
+  /* 미리보기의 '처음 쓴 날 $… → 지금 +x%' */
   function paintSince(host, q){
     if (!host || !q || !(q.p > 0)) return;
-    host.querySelectorAll('.sg-px[data-p]').forEach(function(el){
+    host.querySelectorAll('.sp-px[data-p]').forEach(function(el){
       var p0 = parseFloat(el.getAttribute('data-p')); if (!(p0 > 0)) return;
       var ch = (q.p / p0 - 1) * 100, sp = el.querySelector('.sg-since');
       if (!sp){ sp = document.createElement('b'); el.appendChild(sp); }
@@ -219,46 +291,59 @@
     if (!k || !host || !lay) return;
     ensureBucket();
     paintHead();
-    if (k.activeIds && k.activeIds[T]){ lay.classList.remove('sg-on'); return; }
-    lay.classList.remove('editing');                 /* 열려 있던 노트가 지워지거나 사라졌을 때도 목록으로 */
+    if (inPage()){ lay.classList.remove('sg-on'); setMode(true); return; }
+    setMode(false);
+    lay.classList.remove('editing');                 /* 열려 있던 노트가 지워지거나 사라졌을 때도 미리보기로 */
     lay.classList.add('sg-on');
     var it = curItem();
     if (!it){ host.innerHTML = '<div class="sg-empty">왼쪽 목록에서 종목을 고르거나 <b>＋ 종목 추가</b>로 공부할 종목을 넣어 보세요.</div>'; return; }
-    var a = notesOf(it.tk);
-    if (!a.length){
-      host.innerHTML = '<div class="sg-empty"><b>' + esc(up(it.tk)) + '</b> 공부 노트가 아직 없어요.<br>사업 구조 · 실적 · 경쟁사 · 읽은 기사 · 내 생각 — 무엇이든 자유롭게 적어 두면 쓴 날의 주가와 함께 남아요.'
-        + '<button type="button" class="sg-first" data-act="new">＋ 첫 노트 쓰기</button></div>';
+    var tk = up(it.tk), pg = pageOf(tk);
+    if (!pg){
+      host.innerHTML = '<div class="sg-empty"><b>' + esc(tk) + '</b> 공부 페이지가 아직 없어요.<br>종목 하나에 페이지 하나 — 사업 · 실적 · 경쟁 · 위험 · 읽은 자료 · 내 생각을 한곳에 모아 두세요. 처음 쓴 날의 주가가 함께 남아요.'
+        + '<div class="sg-starts"><button type="button" class="sg-first" data-act="new">빈 페이지로 시작</button><button type="button" class="sg-first sg-tpl" data-act="tpl">기본 틀로 시작</button></div>'
+        + '<div class="sg-tplh">기본 틀 — ' + TPL.join(' · ') + '</div></div>'
+        + intelHtml(tk);
       return;
     }
-    host.innerHTML = '<div class="sg-grid">' + a.slice(0, st.shown).map(card).join('') + '</div>'
-      + (a.length > st.shown ? '<button type="button" class="sg-more" data-act="more">더 보기 (' + (a.length - st.shown) + ')</button>' : '');
-    var tk = up(it.tk), q = QC[tk];
+    host.innerHTML = preview(pg) + manyHtml(tk, pg) + intelHtml(tk);
+    var q = QC[tk];
     if (q && Date.now() - q.at < FRESH) paintSince(host, q);
-    else if (host.querySelector('.sg-px[data-p]')) quoteOf(it).then(function(qq){
+    else if (host.querySelector('.sp-px[data-p]')) quoteOf(it).then(function(qq){
       var c2 = curItem();
-      if (qq && c2 && up(c2.tk) === tk && !(k.activeIds && k.activeIds[T])) paintSince(document.getElementById('stock-sidebar-list'), qq);
+      if (qq && c2 && up(c2.tk) === tk && !inPage()) paintSince(document.getElementById('stock-sidebar-list'), qq);
     });
   }
   function bindGallery(){
     var host = document.getElementById('stock-sidebar-list'), head = document.getElementById('stkHead');
     if (head && !head.__stk){
       head.__stk = true;
-      head.addEventListener('click', function(e){ var b = e.target.closest ? e.target.closest('[data-act="new"]') : null; if (b) newNote(); });
+      head.addEventListener('click', function(e){
+        var b = e.target.closest ? e.target.closest('[data-act]') : null; if (!b) return;
+        var a = b.getAttribute('data-act'), it = curItem();
+        if (a === 'open' && it) openPage(it.tk);
+        else if (a === 'close'){ var k = KN(); if (k) k.closeEditor(T); }
+      });
     }
     if (!host || host.__stk) return !!host;
     host.__stk = true;
     host.addEventListener('click', function(e){
-      var k = KN(); if (!k || (k.activeIds && k.activeIds[T])) return;
-      var t = e.target.closest ? e.target.closest('[data-act],[data-del],.sg-card') : null;
+      var k = KN(); if (!k || inPage()) return;
+      var t = e.target.closest ? e.target.closest('[data-act],[data-h],[data-del],.sm-o,.sp-card') : null;
       if (!t || !host.contains(t)) return;
+      var it = curItem(), tk = it ? up(it.tk) : '';
       if (t.hasAttribute('data-del')){ e.stopPropagation(); k.delete(T, t.getAttribute('data-del'), e); return; }
+      if (t.hasAttribute('data-h')){ e.stopPropagation(); var pc = t.closest('.sp-card'); openId(pc && pc.getAttribute('data-id'), +t.getAttribute('data-h')); return; }
+      if (t.classList.contains('sm-o')){ openId(t.getAttribute('data-id')); return; }
       var act = t.getAttribute('data-act');
-      if (act === 'new'){ newNote(); return; }
-      if (act === 'more'){ st.shown += PAGE; renderGallery(); return; }
-      if (t.classList.contains('sg-card')) openId(t.getAttribute('data-id'));
+      if (act === 'new'){ createPage(tk, false); return; }
+      if (act === 'tpl'){ createPage(tk, true); return; }
+      if (act === 'merge'){ mergeAll(tk); return; }
+      if (act === 'intel-open'){ if (typeof window.openIntelDrawer === 'function') window.openIntelDrawer(tk); return; }
+      if (act === 'intel-move'){ moveIntel(tk); return; }
+      if (t.classList.contains('sp-card')) openId(t.getAttribute('data-id'));
     });
     host.addEventListener('keydown', function(e){
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('sg-card')){ e.preventDefault(); openId(e.target.getAttribute('data-id')); }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('sp-card')){ e.preventDefault(); openId(e.target.getAttribute('data-id')); }
     });
     return true;
   }
@@ -270,19 +355,47 @@
       if (r.top < 60 || r.top > window.innerHeight * 0.6) window.scrollTo({ top: Math.max(0, window.pageYOffset + r.top - 84), behavior: 'smooth' });
     } catch(x) {}
   }
-  function openId(id){
+  /* 페이지를 연다 — 목차를 눌렀으면 그 제목 줄로 */
+  function openId(id, hIdx){
     var k = KN(); if (!k || !id) return;
     k.select(T, id);
-    toNotes();
+    if (hIdx == null){ toNotes(); return; }
+    /* 편집기 위의 STOCK SNAPSHOT · 맥락 칸은 조금 늦게 그려져 제목 줄을 아래로 민다 — 두 번에 나눠 맞춘다 */
+    function heading(){
+      var body = document.querySelector('#stock-editor-main .note-editable-body');
+      var hh = body ? body.querySelectorAll('h1, h2, h3') : [];
+      return hh[hIdx] || null;
+    }
+    function go(smooth){
+      var el = heading(); if (!el) return null;
+      var y = Math.max(0, el.getBoundingClientRect().top + window.pageYOffset - 110);
+      try { window.scrollTo(smooth ? { top: y, behavior: 'smooth' } : { top: y }); } catch(x) { window.scrollTo(0, y); }
+      return el;
+    }
+    setTimeout(function(){
+      var el = go(true);
+      if (!el){ toNotes(); return; }
+      el.classList.remove('stk-hflash'); void el.offsetWidth; el.classList.add('stk-hflash');
+      setTimeout(function(){ el.classList.remove('stk-hflash'); }, 1800);
+      setTimeout(function(){
+        var e2 = heading(); if (!e2) return;
+        var t = e2.getBoundingClientRect().top;
+        if (t < 70 || t > 240) go(false);
+      }, 650);
+    }, 160);
   }
 
-  /* ＋ 새 노트 — 고른 종목에 */
-  function newNote(){
-    var k = KN(), it = curItem();
+  /* 페이지 만들기 · 열기 */
+  var TPL = ['한 줄 요약', '사업 구조', '숫자와 실적', '경쟁과 해자', '위험', '읽은 자료', '내 생각'];
+  function tplHtml(){ return TPL.map(function(h){ return '<h2>' + esc(h) + '</h2><p><br></p>'; }).join(''); }
+  function createPage(tk, tpl){
+    var k = KN(), it = tk ? itemOf(tk) : curItem();
     if (!k || !it){ toast('먼저 왼쪽에서 종목을 골라 주세요', { kind:'del' }); return null; }
     if (k._ready === false){ toast('기록을 불러오는 중이에요 — 잠시 뒤에 다시 눌러 주세요', { kind:'del' }); return null; }
     ensureBucket();
-    var note = { id:'note_' + Date.now(), title:'', content:'', date:(k._nowStr ? k._nowStr() : ''), day:today(),
+    var ex = pageOf(it.tk);
+    if (ex){ openId(ex.id); return ex; }                           /* 한 종목 = 한 페이지 */
+    var note = { id:'note_' + Date.now(), title:'', content:tpl ? tplHtml() : '', date:(k._nowStr ? k._nowStr() : ''), day:today(),
                  tk:up(it.tk), sym:it.sym || '', nm:it.nm || '', groupId:null, icon:'📈', mtime:Date.now() };
     k.data[T].unshift(note);
     k.save();
@@ -294,6 +407,108 @@
     }, 60);
     return note;
   }
+  /* 밖에서 부르는 '새 노트'(종목 한 장 · 검색창) — 이제는 그 종목의 페이지를 연다(없으면 만든다) */
+  function newNote(){
+    var it = curItem();
+    if (!it){ toast('먼저 왼쪽에서 종목을 골라 주세요', { kind:'del' }); return null; }
+    return openPage(it.tk);
+  }
+  function openPage(tk){
+    var pg = pageOf(tk);
+    if (pg){ openId(pg.id); return pg; }
+    return createPage(tk, false);
+  }
+
+  /* 한 페이지로 합치기 — 오래된 것부터 · 제목 줄과 날짜를 붙여 · 맥락 연결은 페이지로 옮긴다 · 되돌리기 */
+  function mergeAll(tk){
+    var k = KN(); tk = up(tk);
+    if (!k || k._ready === false) return false;
+    var all = notesOf(tk); if (all.length < 2) return false;
+    var pg = pageOf(tk);
+    var byOld = all.slice().sort(function(a, b){ return String(a.day || '').localeCompare(String(b.day || '')) || mtimeOf(a) - mtimeOf(b); });
+    var before = { title: pg.title, content: pg.content, day: pg.day, snap: pg.snap ? JSON.parse(JSON.stringify(pg.snap)) : pg.snap, date: pg.date, mtime: pg.mtime };
+    var parts = byOld.map(function(n){
+      var t = String(n.title || '').trim();
+      return '<h2>' + esc(t || ('노트 ' + dotDay(n.day))) + '</h2>'
+        + '<p class="stk-from"><em>' + esc(dotDay(n.day) || '') + ' 에 쓴 노트' + (n.snap && n.snap.p > 0 ? ' · 그날 주가 ' + esc(money(n.snap.p, n.snap.cur)) : '') + '</em></p>'
+        + (String(n.content || '').trim() || '<p><br></p>');
+    });
+    var oldest = byOld[0], firstSnap = null;
+    byOld.forEach(function(n){ if (!firstSnap && n.snap && n.snap.p > 0) firstSnap = n.snap; });
+    var titled = byOld.filter(function(n){ return String(n.title || '').trim(); }).length;
+    pg.title = titled > 1 ? up(tk) + ' 공부 노트' : (String(pg.title || '').trim() || String(oldest.title || '').trim());
+    pg.content = parts.join('');
+    pg.day = oldest.day || pg.day;
+    if (firstSnap) pg.snap = firstSnap;
+    pg.mtime = Date.now();
+    if (k._nowStr) pg.date = k._nowStr();
+    /* 맥락 — 지우는 노트에 걸린 연결을 페이지로 */
+    var R = window.__nnRel, moved = [], dropped = [];
+    var gone = all.filter(function(n){ return n.id !== pg.id; });
+    var pref = R && R.makeRef ? R.makeRef('note', T, pg.id) : '';
+    gone.forEach(function(n){
+      if (!R || !R.rawOf) return;
+      var ref = R.makeRef('note', T, n.id), recs = R.rawOf(ref);
+      dropped = dropped.concat(recs);
+      recs.forEach(function(x){
+        var other = x.from === ref ? x.to : x.from;
+        if (!other || other === pref) return;
+        var r = R.add(pref, other, x.memo || '');
+        if (r && r.id) moved.push(r.id);
+      });
+      try { R.removeAllOf(ref); } catch(e) {}
+    });
+    var idx = {};
+    gone.forEach(function(n){ idx[n.id] = k.data[T].indexOf(n); });
+    k.data[T] = k.data[T].filter(function(n){ return !idx.hasOwnProperty(n.id); });
+    try { k.save(); } catch(e) {}
+    try { renderGallery(); decorate(); } catch(e) {}
+    toast('📄 ' + tk + ' 노트 ' + all.length + '편을 한 페이지로 합쳤어요', { undo: function(){
+      Object.keys(before).forEach(function(f){ pg[f] = before[f]; });
+      gone.slice().sort(function(a, b){ return idx[a.id] - idx[b.id]; }).forEach(function(n){
+        if (k.data[T].some(function(x){ return x.id === n.id; })) return;
+        k.data[T].splice(Math.min(idx[n.id], k.data[T].length), 0, n);
+      });
+      if (R){ moved.forEach(function(id){ try { R.remove(id); } catch(e) {} }); try { if (dropped.length) R.restore(dropped); } catch(e) {} }
+      try { k.save(); } catch(e) {}
+      try { if (inPage()) k.closeEditor(T); else renderGallery(); decorate(); } catch(e) {}
+      toast('↩ 합치기 전으로 되돌렸어요');
+    }});
+    return true;
+  }
+
+  /* 예전 RESEARCH 자료를 페이지 맨 아래로 — 원래 자료는 지우지 않는다 */
+  function moveIntel(tk){
+    var k = KN(); tk = up(tk);
+    var d = k && k.data && k.data.holdIntel && k.data.holdIntel[tk];
+    if (!k || !d || k._ready === false) return false;
+    var safeUrl = function(u){ u = String(u || '').trim(); return /^(https?:|data:image\/)/i.test(u) ? u : ''; };
+    var h = '<h2>예전 RESEARCH 자료</h2>';
+    if ((d.memos || []).length) h += d.memos.map(function(m){ return '<p><b>메모' + (m.date ? ' · ' + esc(m.date) : '') + '</b><br>' + esc(m.text || '').replace(/\n/g, '<br>') + '</p>'; }).join('');
+    if ((d.news || []).length) h += '<h3>뉴스</h3><ul>' + d.news.map(function(x){ var u = safeUrl(x.url); return '<li>' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(x.title || u) + '</a>' : esc(x.title || '')) + '</li>'; }).join('') + '</ul>';
+    if ((d.videos || []).length) h += '<h3>영상</h3><ul>' + d.videos.map(function(u){ u = safeUrl(u); return u ? '<li><a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + '</a></li>' : ''; }).join('') + '</ul>';
+    if ((d.photos || []).length) h += '<h3>사진</h3>' + d.photos.map(function(u){ u = safeUrl(u); return u ? '<p><img src="' + esc(u) + '" alt=""></p>' : ''; }).join('');
+    var pg = pageOf(tk), created = false;
+    if (!pg){
+      var it = itemOf(tk); if (!it) return false;
+      ensureBucket();
+      pg = { id:'note_' + Date.now(), title:'', content:'', date:(k._nowStr ? k._nowStr() : ''), day:today(), tk:tk, sym:it.sym || '', nm:it.nm || '', groupId:null, icon:'📈', mtime:Date.now() };
+      k.data[T].unshift(pg); created = true;
+    }
+    var prev = pg.content;
+    pg.content = String(pg.content || '') + h;
+    pg.mtime = Date.now(); if (k._nowStr) pg.date = k._nowStr();
+    d.movedAt = Date.now();
+    try { k.save(); } catch(e) {}
+    try { renderGallery(); } catch(e) {}
+    toast('📑 ' + tk + ' 예전 RESEARCH 자료를 공부 페이지 맨 아래로 옮겼어요', { undo: function(){
+      if (created) k.data[T] = k.data[T].filter(function(x){ return x.id !== pg.id; }); else pg.content = prev;
+      delete d.movedAt;
+      try { k.save(); } catch(e) {}
+      try { if (inPage()) k.closeEditor(T); else renderGallery(); } catch(e) {}
+    }});
+    return true;
+  }
 
   /* ══════════ STOCK SNAPSHOT — 제목 밑 ══════════ */
   var busy = false;
@@ -304,19 +519,19 @@
     h += '</div>';
     if (noQuote(n)) return h + '<div class="ss-empty">코인 거래소 종목은 주가를 박제하지 않아요(차트 · 뉴스는 아래에 그대로).</div>';
     if (!s || !(s.p > 0)){
-      var msg = day < t ? '이 노트는 쓴 날 주가가 기록되지 않았어요. 주가는 <b>노트를 쓴 날 열 때</b> 자동으로 박제됩니다.'
+      var msg = day < t ? '이 페이지는 처음 쓴 날의 주가가 기록되지 않았어요. 주가는 <b>페이지를 처음 쓴 날 열 때</b> 자동으로 박제됩니다.'
         : (state === 'busy' ? '지금 주가를 받아오는 중이에요…'
         : (worker() ? '주가를 받지 못했어요. ↻ 를 눌러 다시 시도해 보세요.' : '주가는 <b>MACRO › 연결 설정의 Worker</b>가 있으면 자동으로 박제됩니다.'));
       return h + '<div class="ss-empty">' + msg + '</div>';
     }
     var ch = s.c != null && isFinite(s.c) ? '<span class="ss-c ' + (s.c > 0 ? 'up' : (s.c < 0 ? 'dn' : '')) + '">전일 대비 ' + (s.c > 0 ? '▲ ' : (s.c < 0 ? '▼ ' : '')) + pct(s.c) + '</span>' : '';
-    h += '<div class="ss-g"><div class="ss-k"><div class="ss-l">' + (day === t ? '오늘 주가' : '쓴 날 주가') + '<i>' + stamp(s.at) + ' 기준</i></div>'
+    h += '<div class="ss-g"><div class="ss-k"><div class="ss-l">' + (day === t ? '오늘 주가' : '처음 쓴 날 주가') + '<i>' + stamp(s.at) + ' 기준</i></div>'
       + '<div class="ss-v">' + money(s.p, s.cur) + '</div>' + ch + '</div>';
     if (day !== t){
       if (live && live.p > 0){
         var since = (live.p / s.p - 1) * 100;
         h += '<div class="ss-k"><div class="ss-l">지금<i>' + stamp(live.at) + '</i></div><div class="ss-v">' + money(live.p, live.cur) + '</div>'
-          + '<span class="ss-c ' + (since > 0.005 ? 'up' : (since < -0.005 ? 'dn' : '')) + '">쓴 뒤 ' + pct(since) + '</span></div>';
+          + '<span class="ss-c ' + (since > 0.005 ? 'up' : (since < -0.005 ? 'dn' : '')) + '">처음 쓴 뒤 ' + pct(since) + '</span></div>';
       } else {
         h += '<div class="ss-k ss-dim"><div class="ss-l">지금</div><div class="ss-v">' + (state === 'busy' ? '…' : '—') + '</div><span class="ss-c">' + (worker() ? (state === 'busy' ? '받는 중' : '받지 못함') : 'Worker 필요') + '</span></div>';
       }
@@ -329,7 +544,11 @@
     var area = document.querySelector('#stock-editor-main .editor-scroll-area');
     if (!n || !area) return;
     var ti = area.querySelector('.note-title-input');
-    if (ti) ti.placeholder = '제목 — 예: 3분기 실적 정리 · 경쟁사와 비교';
+    if (ti) ti.placeholder = '페이지 제목 — 예: ' + up(n.tk) + ' 공부 노트';
+    /* 편집기 왼쪽 위 '← 목록으로' → 페이지를 닫고 차트 · 재무 · 뉴스로 */
+    var bk = document.querySelector('#stock-editor-main .editor-back-btn');
+    if (bk && bk.textContent !== '← 페이지 닫기'){ bk.textContent = '← 페이지 닫기'; bk.title = '페이지를 닫고 차트 · 재무 · 뉴스로'; }
+    setMode(true);
     var box = area.querySelector('.stk-snap');
     if (!box){
       box = document.createElement('div'); box.className = 'stk-snap';
@@ -374,7 +593,7 @@
       var th = tc[tk] ? thesesOf(tk)[0] : null, ts = th && CV() ? CV().statusOf(th.status) : null;
       var html = (hm[tk] ? '<i class="own">보유</i>' : '')
         + (ts ? '<i class="cvb" style="--c:' + esc(ts.c) + '" title="투자 논거 · ' + esc(ts.lb) + '">논거</i>' : '')
-        + (cnt[tk] ? '<i class="nc">노트 ' + cnt[tk] + '</i>' : '');
+        + (cnt[tk] ? '<i class="nc"' + (cnt[tk] > 1 ? ' title="노트가 ' + cnt[tk] + '편 — 공부 페이지에서 한 페이지로 합칠 수 있어요"' : ' title="공부 페이지"') + '>' + (cnt[tk] > 1 ? '노트 ' + cnt[tk] : '노트') + '</i>' : '');
       if (!html){ if (box) box.remove(); return; }
       if (!box){ box = document.createElement('span'); box.className = 'stk-bd'; var nm = b.querySelector('.hold-nm'); b.insertBefore(box, nm ? nm.nextSibling : null); }
       if (box.innerHTML !== html) box.innerHTML = html;
@@ -680,6 +899,7 @@
           try {
             var lay = document.getElementById('stock-editor-layout'), on = !!(k.activeIds && k.activeIds[T] && find(k.activeIds[T]));
             if (lay && on){ lay.classList.add('editing'); lay.classList.remove('sg-on'); }
+            setMode(on);
           } catch(e) {}
           setTimeout(function(){ try { syncTicker(); mountSnap(); paintHead(); } catch(e) {} }, 0);
         }
@@ -806,7 +1026,9 @@
     open: open, openNote: openNote, newNote: newNote, write: write, addTicker: addTicker, notesOf: notesOf, current: curItem,
     refresh: function(){ try { decorate(); renderGallery(); renderThesis(); } catch(e) {} },
     quote: quoteOf, type: T, state: st,
-    thesis: thesisGo, newThesis: newThesis, renderThesis: renderThesis, thesisState: TH
+    thesis: thesisGo, newThesis: newThesis, renderThesis: renderThesis, thesisState: TH,
+    /* 2026-12-08 v4 — 종목마다 한 페이지 */
+    page: function(tk){ return pageOf(tk || (curItem() || {}).tk); }, openPage: openPage, createPage: createPage, merge: mergeAll, moveIntel: moveIntel, intel: intelOf, inPage: inPage
   };
 })();
 
@@ -915,6 +1137,72 @@
   '.sg-empty b{color:#a23a2c}',
   '.sg-first{display:block;margin:14px auto 0;cursor:pointer;font:700 13px \'Pretendard\',sans-serif;padding:10px 22px;border-radius:999px;border:1px solid #e2685a;background:rgba(' + C + ',.14);color:#a23a2c}',
   '.sg-first:hover{background:rgba(' + C + ',.26)}',
+
+  /* ══ ④ 공부 페이지 — 종목마다 한 장 (2026-12-08 v4) ══ */
+  /* 목록의 RESEARCH 단추는 걷는다(예전 자료는 페이지 미리보기 아래 한 줄에서) */
+  '#holdSide .intel-trigger{display:none!important}',
+  '.stk-nhead .sh-many{color:#ffd58a}',
+  '.stk-nhead .sh-close{margin-left:auto;cursor:pointer;font:700 12.5px \'Pretendard\',sans-serif;padding:8px 16px;border-radius:999px;color:#ffe1da;background:rgba(255,255,255,.04);border:1px solid rgba(' + C + ',.5);transition:.15s}',
+  '.stk-nhead .sh-close:hover{background:rgba(' + C + ',.16);color:#fff}',
+  /* 미리보기 한 장 — 흰 종이 위 */
+  '.sp-card{position:relative;cursor:pointer;outline:none;border-radius:14px;padding:18px 20px 16px;background:#fff;border:1px solid rgba(20,18,15,.1);',
+  '  box-shadow:0 1px 2px rgba(20,18,15,.04);transition:border-color .18s,box-shadow .2s,transform .2s;font-family:\'Pretendard\',sans-serif}',
+  '.sp-card:hover,.sp-card:focus-visible{border-color:rgba(226,104,90,.55);box-shadow:0 16px 30px -18px rgba(110,30,20,.45);transform:translateY(-1px)}',
+  '.sp-del{position:absolute;right:-9px;top:-9px;width:24px;height:24px;border-radius:50%;border:none;background:rgba(10,8,14,.78);color:#fff;font-size:11px;cursor:pointer;opacity:0;transition:.15s;z-index:2}',
+  '.sp-card:hover .sp-del,.sp-card:focus-within .sp-del{opacity:1}',
+  '.sp-del:hover{background:#e5484d}',
+  '@media (hover:none){.sp-del{opacity:.85;right:6px;top:6px}}',
+  '.sp-top{display:flex;align-items:center;gap:10px}',
+  '.sp-ic{font-size:20px;line-height:1}',
+  '.sp-t{flex:1;min-width:0;font-size:19px;font-weight:800;letter-spacing:-.015em;color:#16161a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  '.sp-card:hover .sp-t{color:#a23a2c}',
+  '.sp-go{flex:none;font:700 12px/1 \'Pretendard\',sans-serif;color:#a23a2c;padding:7px 12px;border-radius:999px;background:rgba(' + C + ',.12);border:1px solid rgba(226,104,90,.4)}',
+  '.sp-meta{margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;font-size:12px;color:#8b8b94}',
+  '.sp-meta i{width:1px;height:10px;background:rgba(0,0,0,.18)}',
+  '.sp-px{color:#5b5b63;font-variant-numeric:tabular-nums}',
+  '.sp-toc{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}',
+  '.sp-tl{font-size:11px;font-weight:700;letter-spacing:.06em;color:#a23a2c;margin-right:2px}',
+  '.sp-h{cursor:pointer;font:600 12px/1 \'Pretendard\',sans-serif;color:#3a3a42;padding:6px 10px;border-radius:999px;background:#f6f1ef;border:1px solid rgba(20,18,15,.08)}',
+  '.sp-h:hover{background:rgba(' + C + ',.16);border-color:rgba(226,104,90,.45);color:#7d2a1f}',
+  '.sp-ex{margin-top:12px;padding-top:12px;border-top:1px solid rgba(20,18,15,.07);font-size:13.5px;line-height:1.75;color:#45454d;word-break:keep-all;',
+  '  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
+  '.sp-ex0{color:#9a9aa2}',
+  /* 노트가 여러 편일 때 */
+  '.sp-many{margin-top:12px;padding:12px 14px;border-radius:12px;background:#fff7e6;border:1px solid #f0c674;font-family:\'Pretendard\',sans-serif}',
+  '.sp-many .sm-t{font-size:12.5px;line-height:1.6;color:#6b4e12}',
+  '.sp-many .sm-t b{color:#8a5a00}',
+  '.sp-many .sm-l{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}',
+  '.sp-many .sm-l>span{font-size:11px;font-weight:700;color:#8a6a24}',
+  '.sp-many .sm-o{cursor:pointer;font:600 12px/1 \'Pretendard\',sans-serif;padding:6px 10px;border-radius:999px;background:#fff;border:1px solid #e9cf94;color:#5a4410}',
+  '.sp-many .sm-o i{font-style:normal;color:#a8894a;margin-left:6px;font-weight:500}',
+  '.sp-many .sm-o:hover{background:#ffeec8}',
+  '.sp-many .sm-go{margin-top:10px;cursor:pointer;font:800 12.5px/1 \'Pretendard\',sans-serif;padding:9px 16px;border-radius:999px;border:1px solid #d9a441;background:linear-gradient(135deg,#f6d58e,#e0b04a);color:#2b1e05}',
+  '.sp-many .sm-go:hover{filter:brightness(1.05)}',
+  /* 예전 RESEARCH 자료 한 줄 */
+  '.sp-intel{margin-top:12px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 14px;border-radius:12px;background:#f7f5f2;border:1px dashed rgba(20,18,15,.2);font-family:\'Pretendard\',sans-serif}',
+  '.sp-intel .si-t{font-size:12.5px;color:#55555d}',
+  '.sp-intel .si-t b{color:#2f2f36;font-weight:700}',
+  '.sp-intel .si-a{margin-left:auto;display:inline-flex;gap:6px}',
+  '.sp-intel button{cursor:pointer;font:700 11.5px/1 \'Pretendard\',sans-serif;padding:7px 12px;border-radius:999px;border:1px solid rgba(20,18,15,.18);background:#fff;color:#3a3a42}',
+  '.sp-intel button:hover{border-color:rgba(226,104,90,.55);color:#a23a2c}',
+  /* 시작 단추 둘 */
+  '.sg-starts{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:16px}',
+  '.sg-starts .sg-first{margin:0}',
+  '.sg-starts .sg-tpl{background:#e2685a;color:#fff;border-color:#e2685a}',
+  '.sg-starts .sg-tpl:hover{background:#d35a4c}',
+  '.sg-tplh{margin-top:10px;font-size:11.5px;color:#9a9aa2}',
+  /* 페이지를 연 동안 — 차트 · 재무 · 뉴스는 화면 밖으로(트레이딩뷰가 크기를 잃지 않게 display:none 대신) · 페이지는 길게 */
+  '#page-stock .hold-detail{position:relative}',
+  '#page-stock .hold-detail.stk-page > .stk-mh,#page-stock .hold-detail.stk-page > .hw-krw,#page-stock .hold-detail.stk-page > .hold-w,',
+  '#page-stock .hold-detail.stk-page > .hold-row,#page-stock .hold-detail.stk-page > #hwFmp{position:absolute!important;left:-300vw!important;top:0!important;width:100%!important;visibility:hidden!important;pointer-events:none!important}',
+  '#page-stock .hold-detail.stk-page #stock-editor-main .note-editable-body{min-height:62vh!important}',
+  '#page-stock .hold-detail.stk-page ' + L + '.editing .editor-main{min-height:80vh!important}',
+  /* 목차에서 눌러 온 제목 줄 — 잠깐 빛 */
+  '@keyframes stkHf{0%{background:rgba(' + C + ',.28)}100%{background:transparent}}',
+  '#stock-editor-main .stk-hflash{animation:stkHf 1.8s ease-out;border-radius:6px}',
+  /* 합친 노트의 날짜 줄 */
+  '#stock-editor-main .stk-from,#stock-editor-main p.stk-from{font-size:12px;color:#9a9aa2;margin-top:-4px}',
+  '@media (max-width:760px){.sp-card{padding:14px 14px 13px}.sp-t{font-size:17px}.sp-go{display:none}.sp-intel .si-a{margin-left:0}}',
 
   /* STOCK SNAPSHOT — 흰 편집기 위의 어두운 카드(일기의 MARKET SNAPSHOT 과 같은 결) */
   '.stk-snap{margin:14px 0 18px;border-radius:14px;padding:14px 16px 13px;background:linear-gradient(135deg,#1f1413 0%,#0e0b0c 100%);',

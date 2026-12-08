@@ -46,6 +46,10 @@
       · '오늘 복습 끝'에 오늘 [다시] · [어려움]을 누른 단어(복습 기록 · 최근 것 먼저 · 빨간 점 = 다시, 황금 점 = 어려움).
         누르면 그 카드로, [헷갈린 n개 한 번 더]는 그 단어들만 차례로 연습(기록 안 함 · 머리에 '헷갈린 단어 2/5').
 
+   ⑦ 겹치는 단어 알림 (2026-12-08 v12 · §0-AT)
+      · 카드의 단어 칸에 적은 말이 이미 내 사전에 있으면 카드 안에 한 줄 — [그 카드 보기] [이 카드 지우기] [그대로 두기].
+        같은 말로 보는 기준은 LOOK UP 과 하나(__nnLookup.dup — 띄어쓰기 · 대소문자 · 가운뎃점 · 괄호 앞 부분).
+
    로딩 순서: … → nn-settings.js → nn-srs.js → nn-capture.js → nn-notes.js
    ══════════════════════════════════════════════════════════════════ */
 (function(){
@@ -556,6 +560,15 @@
   '#lexicon-sidebar-list.lx-srch .kanban-add-btn,#lexicon-sidebar-list.lx-srch .note-group-empty{display:none!important}',
   /* 칸 맨 위의 추가 단추 — 아래 것과 같은 모양 · 위쪽 여백 대신 아래 여백 (2026-12-02) */
   '#lexicon-sidebar-list .kanban-add-btn.lx-add-top{margin-top:0!important;margin-bottom:10px!important}',
+  /* 겹치는 단어 알림 (2026-12-08 §0-AT) — 단어 칸에 적은 말이 이미 내 사전에 있으면 카드 안에 한 줄 */
+  '.lex-card .lx-dup{margin:8px 0 0;padding:8px 10px 9px;border-radius:9px;background:#fff7e6;border:1px solid #f0c674;font:500 12px/1.5 \'Pretendard\',sans-serif;color:#6b4e12}',
+  '.lex-card .lx-dup b{color:#8a5a00;font-weight:800}',
+  '.lex-card .lx-dup .lxd-a{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}',
+  '.lex-card .lx-dup button{cursor:pointer;font:700 11px/1 \'Pretendard\',sans-serif;padding:5px 9px;border-radius:999px;border:1px solid #e0b04a;background:#fff;color:#7a5200}',
+  '.lex-card .lx-dup button:hover{background:#ffeec8}',
+  '.lex-card .lx-dup button[data-xd="del"]{border-color:#e7a4a0;color:#a33a32}',
+  '.lex-card .lx-dup button[data-xd="del"]:hover{background:#ffe9e7}',
+  '.lex-card .lx-dup button[data-xd="ok"]{border-color:rgba(0,0,0,.14);color:#6b6b72}',
   '#lexicon-sidebar-list.lx-srch .note-group.lx-none > .note-group-body::before{content:\'이 칸에는 찾는 단어가 없어요\';display:block;padding:14px 4px;font:500 12px/1.5 \'Pretendard\',sans-serif;color:rgba(20,18,15,.38)}',
   /* 첫 화면만 모드(기본) — 흰 알약. 배경 그림 위에서도 구글 검색창처럼 또렷하게 */
   'html.nn-bgmode-hero:not(.nn-bgscroll-dark) .lx-find{background:#fff;border-color:rgba(20,18,15,.14);box-shadow:0 1px 2px rgba(20,18,15,.06),0 4px 16px -4px rgba(20,18,15,.18)}',
@@ -1671,8 +1684,64 @@
     }
     return true;
   }
+  /* ── 겹치는 단어 알림 (2026-12-08 · §0-AT) ──
+     '+ 새 용어·개념 추가'로 만든 카드(또는 고치는 카드)의 단어 칸에 적은 말이 이미 내 사전에 있으면 카드 안에 한 줄:
+       ⚠ 이미 내 사전에 있어요 — ‘유동성’ · 경제 관련  [그 카드 보기] [이 카드 지우기] [그대로 두기]
+     같은 말로 보는 기준은 LOOK UP 과 하나(nn-lookup 의 __nnLookup.dup — 띄어쓰기 · 대소문자 · 괄호 앞 부분). 적는 동안 0.3초마다 · 칸을 떠날 때 바로. */
+  var dupTimer = null;
+  function normLite(t){ return String(t || '').toLowerCase().replace(/[\s·\-_.]/g, ''); }
+  function dupFor(text, id){
+    var L = window.__nnLookup;
+    if (L && L.dup) return L.dup(text, id);
+    var k = KN(), a = (k && k.data && k.data.lexicon) || [], t = normLite(text);
+    if (!t) return null;
+    for (var i = 0; i < a.length; i++){ var n = a[i]; if (n && n.id !== id && normLite(n.title) === t) return n; }
+    return null;
+  }
+  function checkDup(term){
+    var card = term && term.closest ? term.closest('.lex-card') : null; if (!card) return;
+    var id = String(card.id || '').replace(/^item-/, ''), text = String(term.textContent || '').trim();
+    var box = null; for (var x = card.firstElementChild; x; x = x.nextElementSibling){ if (x.classList.contains('lx-dup')){ box = x; break; } }
+    var d = text ? dupFor(text, id) : null;
+    var key = d ? d.id + '|' + text : '';
+    if (!d || card.__dupOk === key){ if (box) box.remove(); return; }
+    var gn = '';
+    try { gn = window.__nnLookup && window.__nnLookup.groupName ? window.__nnLookup.groupName(d.groupId) : ''; } catch(e) {}
+    var def = String(d.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    var html = '⚠ <b>이미 내 사전에 있어요</b> — ‘' + esc(d.title) + '’' + (gn ? ' · ' + esc(gn) : '')
+      + (def ? '<br><span style="opacity:.75">' + esc(def.length > 60 ? def.slice(0, 60) + '…' : def) + '</span>' : '')
+      + '<div class="lxd-a"><button type="button" data-xd="see">그 카드 보기</button><button type="button" data-xd="del">이 카드 지우기</button><button type="button" data-xd="ok">그대로 두기</button></div>';
+    if (!box){
+      box = document.createElement('div'); box.className = 'lx-dup'; box.setAttribute('role', 'status'); box.setAttribute('contenteditable', 'false');
+      card.appendChild(box);
+    }
+    box.setAttribute('data-dup', d.id); box.setAttribute('data-key', key);
+    if (box.__h !== html){ box.innerHTML = html; box.__h = html; }
+  }
+  function onDupClick(e){
+    var b = e.target.closest ? e.target.closest('.lx-dup [data-xd]') : null; if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var box = b.closest('.lx-dup'), card = box.closest('.lex-card'), id = String(card.id || '').replace(/^item-/, '');
+    var a = b.getAttribute('data-xd'), other = box.getAttribute('data-dup');
+    if (a === 'see'){ openCard(other); return; }
+    if (a === 'ok'){ card.__dupOk = box.getAttribute('data-key'); box.remove(); return; }
+    if (a === 'del'){ var k = KN(); if (k && k.delete) k.delete('lexicon', id, e); }
+  }
+  function bindDup(){
+    document.addEventListener('input', function(e){
+      var t = e.target; if (!t || !t.classList || !t.classList.contains('lex-term')) return;
+      clearTimeout(dupTimer); dupTimer = setTimeout(function(){ checkDup(t); }, 300);
+    }, true);
+    document.addEventListener('focusout', function(e){
+      var t = e.target; if (!t || !t.classList || !t.classList.contains('lex-term')) return;
+      clearTimeout(dupTimer); checkDup(t);
+    }, true);
+    document.addEventListener('click', onDupClick, true);
+  }
+
   function boot(){
     injectCss();
+    bindDup();
     if (hook()){
       try { if (document.getElementById('lexicon-sidebar-list')) KN().renderSidebar('lexicon'); } catch(e) {}
     } else setTimeout(boot, 300);
@@ -1697,7 +1766,9 @@
                      undo: function(){ return undo(); }, undoCount: function(){ return undoStack.length; },
                      /* 크게 보기 · 오늘 헷갈린 단어 (2026-12-02) */
                      focus: function(on){ if (on === false) closeFocus(); else openFocus(); }, focusOn: function(){ return focusOn; },
-                     tricky: function(){ return trickyToday().map(function(o){ return { id: o.n.id, title: o.n.title, again: o.g === 1 }; }); } };
+                     tricky: function(){ return trickyToday().map(function(o){ return { id: o.n.id, title: o.n.title, again: o.g === 1 }; }); },
+                     /* 겹치는 단어 (2026-12-08) — 카드 하나를 다시 살핀다 · 그 카드로 간다 */
+                     checkDup: function(id){ var c = document.getElementById('item-' + id); var t = c && c.querySelector('.lex-term'); if (t) checkDup(t); }, openCard: openCard };
   /* index.html 의 동기화가 다른 기기와 어긋났을 때 부른다 (misc 그룹 — 복습 기록 합치기) */
   window.__nnSrsMergeLog = mergeLog;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(boot, 0); });

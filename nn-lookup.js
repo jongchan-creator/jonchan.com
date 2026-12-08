@@ -1,6 +1,11 @@
 /* ══════════════════════════════════════════════════════════════════════
    NEWNORMAL — 사전 바로 찾기 (nn-lookup.js, 2026-11-11)
 
+   2026-12-08 v9 — 겹치는 단어 (§0-AT): 이미 내 사전에 있는 말을 저장하려 하면 바로 만들지 않고
+     [기존 카드에 뜻 더하기] [따로 새 카드로] [그 카드 보기] 중에서 고르게 한다. 같은 말로 보는 기준(dupOf)은
+     띄어쓰기 · 대소문자 · 가운뎃점 · 하이픈 · 마침표 · 빗금 · 따옴표를 빼고 같거나, 괄호 앞 부분이 같을 때.
+     window.__nnLookup.dup(title, 빼고 볼 id) — 단어 카드(nn-srs) · 글에서 고른 낱말(nn-capture)도 이것을 쓴다.
+
    왜 만들었나
      LEXICON 에 단어 하나를 넣으려면 ① 네이버·구글을 따로 열어 뜻을 찾고
      ② 읽고 ③ 다시 뉴노멀로 돌아와 옮겨 적어야 했다.
@@ -307,12 +312,37 @@
     for(i = 0; i < g.length; i++) if(g[i].id === want) return want;
     return g.length ? g[0].id : '';
   }
-  function exists(title){
-    var k = KN(), a = (k && k.data && k.data.lexicon) || [], t = String(title || '').trim().toLowerCase();
-    if(!t) return false;
-    for(var i = 0; i < a.length; i++) if(String(a[i].title || '').trim().toLowerCase() === t) return true;
-    return false;
+  /* ── 겹치는 단어 찾기 (2026-12-08 §0-AT — 회장님: "기존 내 단어 목록에 겹치는 것이 있다면 이미 중복된 단어가 있다고 알려주는 게 시스템화 돼있나?")
+     같은 말로 보는 기준: 대소문자 · 띄어쓰기 · 가운뎃점 · 하이픈 · 마침표 · 따옴표를 빼고 같으면('금리 인하' = '금리인하' · 'Hedge' = 'hedge'),
+     또는 괄호 앞 부분이 같으면('PER(주가수익비율)' = 'PER'). 새 단어 칸(nn-srs) · LOOK UP 저장 · 글에서 고른 낱말 저장이 모두 이것을 쓴다. */
+  var EMPTY_T = '새로운 용어 혹은 단어 기입';
+  function normT(s){ return String(s == null ? '' : s).toLowerCase().replace(/[\s\u00a0\u3000·•‧ㆍ\-‐‑–—_.,\/'’‘"“”`]/g, ''); }
+  function baseT(s){ return normT(String(s == null ? '' : s).replace(/\s*[(（\[【].*$/, '')); }
+  function sameT(a, b){
+    var na = normT(a), nb = normT(b);
+    if(!na || !nb) return false;
+    if(na === nb) return true;
+    var ba = baseT(a), bb = baseT(b);
+    return ba.length >= 2 && ba === bb;
   }
+  function dupOf(title, exceptId){
+    var k = KN(), a = (k && k.data && k.data.lexicon) || [];
+    if(!normT(title) || String(title).trim() === EMPTY_T) return null;
+    for(var i = 0; i < a.length; i++){
+      var n = a[i];
+      if(!n || !n.id || n.id === exceptId) continue;
+      var t = String(n.title || '').trim();
+      if(!t || t === EMPTY_T) continue;
+      if(sameT(t, title)) return n;
+    }
+    return null;
+  }
+  function groupName(gid){
+    var nm = '';
+    try { (KN().groups.lexicon || []).forEach(function(g){ if(g.id === gid) nm = String(g.name || '').replace(/\s*[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]+\s*$/u, '').trim(); }); } catch(e) {}
+    return nm;
+  }
+  function exists(title){ return !!dupOf(title); }
 
   /* ════════ 화면 ════════ */
   function links(q){
@@ -467,6 +497,9 @@
       flash(had.id);
       return;
     }
+    /* 이미 같은 말이 있으면 — 바로 저장하지 않고 고르게 한다(2026-12-08) */
+    var dup = r.dupOk ? null : dupOf(title);
+    if(dup){ askDup(cardEl, r, i, dup, title, def); return; }
     var note = {
       id: 'note_' + Date.now() + Math.floor(Math.random() * 900 + 100),
       title: title, content: def,
@@ -483,6 +516,43 @@
     if(btn){ btn.textContent = '✓ 저장됨'; btn.classList.add('done'); btn.disabled = true; }
     flash(note.id);
   }
+  /* 겹칠 때 고르기 — 저장 단추 자리에 한 줄 */
+  function askDup(cardEl, r, i, dup, title, def){
+    var old = cardEl.querySelector('.lk-dupask'); if(old) old.remove();
+    var gn = groupName(dup.groupId);
+    var box = document.createElement('div'); box.className = 'lk-dupask'; box.setAttribute('role', 'alert');
+    box.innerHTML = '<div class="lk-dq"><b>이미 내 사전에 있어요</b> — ‘' + esc(dup.title) + '’' + (gn ? ' · ' + esc(gn) : '')
+      + (String(dup.content || '').trim() ? '<span>' + esc(plainDef(dup.content).slice(0, 80)) + (plainDef(dup.content).length > 80 ? '…' : '') + '</span>' : '') + '</div>'
+      + '<div class="lk-da">'
+      +   (def ? '<button type="button" data-dup="add">기존 카드에 뜻 더하기</button>' : '')
+      +   '<button type="button" data-dup="new">따로 새 카드로</button>'
+      +   '<button type="button" data-dup="see">그 카드 보기</button>'
+      + '</div>';
+    var cf = cardEl.querySelector('.lk-cf');
+    cardEl.insertBefore(box, cf ? cf.nextSibling : null);
+    box.addEventListener('click', function(e){
+      var b = e.target.closest ? e.target.closest('[data-dup]') : null; if(!b) return;
+      e.stopPropagation();
+      var a = b.getAttribute('data-dup'), k = KN();
+      if(a === 'see'){ flash(dup.id); return; }
+      if(a === 'new'){ box.remove(); r.dupOk = true; save(i); return; }
+      if(a === 'add' && k){
+        var cur = plainDef(dup.content), add = String(def || '').trim();
+        if(add && normT(cur).indexOf(normT(add)) < 0){
+          dup.content = cur ? cur + ' / ' + add : add;
+          try{ k.save(); k.renderSidebar('lexicon'); }catch(x){}
+          toast('📇 ‘' + dup.title + '’ 카드에 뜻을 더했어요');
+        } else toast('📇 ‘' + dup.title + '’ 카드에 이미 같은 뜻이 있어요');
+        r.savedId = dup.id;
+        box.remove();
+        var sv = cardEl.querySelector('.lk-save');
+        if(sv){ sv.textContent = '✓ 기존 카드에 더함'; sv.classList.remove('again'); sv.classList.add('done'); sv.disabled = true; }
+        flash(dup.id);
+      }
+    });
+    try{ box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }catch(x){}
+  }
+  function plainDef(h){ return String(h || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); }
   function flash(id){
     unfilter();
     setTimeout(function(){
@@ -736,6 +806,9 @@
     var k = KN(); title = clean(title); def = clean(def);
     if(!k || !title) return null;
     if(!k.data.lexicon) k.data.lexicon = [];
+    /* 이미 있는 말이면 새로 만들지 않고 그 카드를 알려 준다(2026-12-08) — 부른 쪽은 dup 을 보고 안내한다 */
+    var ex = dupOf(title);
+    if(ex) return { id: ex.id, title: ex.title, groupId: ex.groupId, dup: true };
     var note = {
       id: 'note_' + Date.now() + Math.floor(Math.random() * 900 + 100),
       title: title, content: def,
@@ -748,7 +821,7 @@
   }
   /* 설정 창에서 표준국어대사전 키를 바꿨을 때 — 용어 탭의 안내 칸을 다시 그린다 */
   function refreshKey(){ try { paintCall(); paintSet(); } catch(e) {} }
-  window.__nnLookup = { search: search, lookup: lookupOnly, add: addTerm, exists: exists, groups: groups, defaultGroup: defaultGroup, refreshKey: refreshKey };
+  window.__nnLookup = { search: search, lookup: lookupOnly, add: addTerm, exists: exists, dup: dupOf, same: sameT, norm: normT, groupName: groupName, groups: groups, defaultGroup: defaultGroup, refreshKey: refreshKey };
 })();
 
 /* ── 스타일 — 파일이 직접 주입 (nn-style.css 순서 불변) ── */
@@ -799,6 +872,15 @@
   '.lk-ecos .lk-badge{background:rgba(127,213,140,.16);color:#9fe3aa}',
   '.lk-en .lk-badge{background:rgba(127,190,245,.16);color:#a9d4f8}',
   '.lk-dup{font-size:10.5px;font-weight:700;color:#ffcf8a}',
+  /* 겹칠 때 고르기 (2026-12-08) */
+  '.lk-dupask{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(245,199,92,.09);border:1px solid rgba(245,199,92,.42)}',
+  '.lk-dq{font-size:12.5px;line-height:1.55;color:rgba(255,246,228,.86)}',
+  '.lk-dq b{color:#f7d98a}',
+  '.lk-dq span{display:block;font-size:11.5px;color:rgba(255,246,228,.55);margin-top:2px}',
+  '.lk-da{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}',
+  '.lk-da button{cursor:pointer;font:700 11.5px/1 \'Pretendard\',sans-serif;padding:7px 11px;border-radius:999px;border:1px solid rgba(245,199,92,.55);background:rgba(245,199,92,.12);color:#f7d98a}',
+  '.lk-da button:hover{background:rgba(245,199,92,.26);color:#fff}',
+  '.lk-da button[data-dup="new"],.lk-da button[data-dup="see"]{background:transparent;border-color:rgba(255,255,255,.2);color:rgba(255,246,228,.78)}',
   '.lk-src{margin-left:auto;font-size:11px;color:rgba(255,255,255,.5);text-decoration:none}',
   '.lk-src:hover{color:#fff}',
   '.lk-title{display:block;width:100%;box-sizing:border-box;margin-top:8px;background:transparent;border:none;',
