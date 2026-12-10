@@ -50,7 +50,19 @@
       · 카드의 단어 칸에 적은 말이 이미 내 사전에 있으면 카드 안에 한 줄 — [그 카드 보기] [이 카드 지우기] [그대로 두기].
         같은 말로 보는 기준은 LOOK UP 과 하나(__nnLookup.dup — 띄어쓰기 · 대소문자 · 가운뎃점 · 괄호 앞 부분).
 
-   로딩 순서: … → nn-settings.js → nn-srs.js → nn-capture.js → nn-notes.js
+   ⑧ 더 고급스러운 퀴즈 · 영어 발음 (2026-12-10 v13 · §0-AU)
+      회장님: "vocab quiz 섹션을 더 고급스럽게 — 금빛 네온 효과나 버튼들에 효과, 섹션의 질감을 약간 더 모던하게"
+      · 판: 짙은 유리(뒤 흐림) + 위에서 번지는 금빛 빛 + 고운 입자(질감) + 금빛 테두리를 따라 천천히 도는 빛(10초 · 움직임 줄이기면 멈춤)
+      · 머리: 카드 아이콘 + 금빛 그라데이션 글자 · 은은히 숨 쉬는 네온 / 머리 아래 금빛 실선 = 오늘 진행(한 만큼 · 남은 만큼)
+      · 범위 칩: 고른 칩은 금빛 · 올리면 금빛 번짐 / 단어: 금빛 빛무리 · 새 단어는 흐림이 걷히며 떠오름
+      · 뜻 칸: 가려진 동안 금빛 빛이 한 번씩 지나감(누르면 정답) · 펼치면 왼쪽 금빛 줄 + 옅은 금빛 판
+      · 단추: [정답 보기]는 금빛 유리 — 올리면 네온 + 빛이 스쳐 지나감 / 네 평가는 각자 색(다시 빨강 · 어려움 주황 · 알맞음 금 · 쉬움 초록)의
+        위쪽 빛 줄 + 올리면 그 색으로 번짐 · 누르면 살짝 눌림 / 자판 안내는 작은 금빛 키캡
+      · 칸의 크기 · 자리(무대 262 · 휴대폰 238 · 크게 보기 440 · 단어 48 · 단추 줄 48)는 그대로 — 마우스를 한 자리에 둔 채 이어 가는 흐름 유지
+      · 🔊 영어 단어면 단어 오른쪽에 발음 단추(자판 P · 곧바로 한 번 더 = 천천히) · 머리 줄에 발음기호(사전에서 받아 기억) ·
+        LOOK UP 설정에서 '저절로 읽기'를 켜 두면 새 카드가 나올 때 읽어 준다 (nn-say.js)
+
+   로딩 순서: … → nn-settings.js → nn-srs.js → nn-wordlink.js → nn-say.js → nn-media.js → nn-capture.js → nn-notes.js
    ══════════════════════════════════════════════════════════════════ */
 (function(){
   'use strict';
@@ -352,11 +364,16 @@
   }
 
   /* ── 퀴즈 화면 ── */
+  /* 고운 입자(질감) — 따뜻한 흰빛 잡음을 아주 옅게(최대 5.5%) 깐다 (2026-12-10) */
+  var GRAIN = 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .94 0 0 0 0 .82 0 0 0 .055 0"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>') + '")';
+  var QUIZ_ICO = '<svg class="lq-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.1" y="4.3" width="9.6" height="9.6" rx="1.9" fill="none" stroke="currentColor" stroke-width="1.35"/>'
+    + '<path d="M5.1 2.2h6.9a1.9 1.9 0 0 1 1.9 1.9v6.9" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>'
+    + '<path d="M4.7 9.2l1.7 1.7 3-3.3" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var CSS = [
   '.lex-quiz .lq-scope{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 10px}',
   '.lex-quiz .lq-sc{cursor:pointer;font:600 11px \'Pretendard\',sans-serif;padding:4px 9px;border-radius:999px;line-height:1.2;',
   '  color:rgba(240,237,230,.6);background:transparent;border:1px solid rgba(255,255,255,.14)}',
-  '.lex-quiz .lq-sc.on{color:#14120f;background:#e0dcd2;border-color:#e0dcd2}',
+  '.lex-quiz .lq-sc.on{color:#1a1306;background:linear-gradient(180deg,#f8e3ad,#d9b066);border-color:#f1d08e;box-shadow:inset 0 1px 0 rgba(255,248,225,.6),0 0 14px -3px rgba(232,196,126,.75),0 1px 0 rgba(0,0,0,.45);text-shadow:0 1px 0 rgba(255,246,220,.45)}',
   '.lex-quiz .lq-count{font:600 11px \'Pretendard\',sans-serif;color:rgba(240,237,230,.55);white-space:nowrap}',
   '.lex-quiz .lq-count b{color:#e8c47e;font-weight:700}',
   /* 2026-12-02 — 몇 십 개를 잇달아 해도 손이 편하게(회장님: "정답 보기를 누르면 칸이 길어지고, 다음 단어로 넘기면 다시 짧아져
@@ -367,7 +384,11 @@
          마우스를 '알맞음' 위에 둔 채 정답 보기 → 알맞음 → 정답 보기 … 를 손을 거의 안 움직이고 이어 갈 수 있다(Anki 와 같은 방식).
        · 두 번 누름 막기 — 바뀐 지 0.3초 안의 누름은 넘긴다(정답 보기를 두 번 눌러 바로 평가되지 않게). */
   /* 퀴즈 판은 LOOK UP 판처럼 짙게 — 밝은 배경 그림 위에서도 글자가 또렷해 오래 해도 눈이 덜 피곤하게 */
-  '#lexQuizHost .lex-quiz{background:linear-gradient(180deg,rgba(26,27,31,.88),rgba(12,12,15,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -26px rgba(0,0,0,.9)}',
+  /* 2026-12-10 v13 — 짙은 유리 + 위에서 번지는 금빛 + 고운 입자. 맨 아래 층은 예전 그대로의 짙은 판(밝은 배경 그림 위에서도 또렷) */
+  '#lexQuizHost .lex-quiz{position:relative;isolation:isolate;border-color:rgba(232,196,126,.2);',
+  '  background:radial-gradient(130% 75% at 50% -18%,rgba(232,196,126,.16),rgba(232,196,126,0) 60%),radial-gradient(90% 70% at 112% 118%,rgba(232,196,126,.08),rgba(232,196,126,0) 62%),' + GRAIN + ',linear-gradient(180deg,rgba(26,27,31,.88),rgba(12,12,15,.92));',
+  '  -webkit-backdrop-filter:blur(14px) saturate(1.12);backdrop-filter:blur(14px) saturate(1.12);',
+  '  box-shadow:inset 0 1px 0 rgba(255,236,190,.12),inset 0 -1px 0 rgba(0,0,0,.4),0 0 0 1px rgba(0,0,0,.3),0 24px 54px -30px rgba(0,0,0,.95),0 0 44px -20px rgba(232,196,126,.4)}',
   '.lex-quiz .lq-stage{display:flex;flex-direction:column;height:262px}',
   '.lex-quiz .lq-meta{flex:none;height:20px;display:flex;align-items:center;gap:6px;min-width:0;font:600 11px/1 \'Pretendard\',sans-serif;color:rgba(240,237,230,.5);white-space:nowrap}',
   '.lex-quiz .lq-meta .lq-tag{flex:none}',
@@ -396,13 +417,20 @@
   '.lex-quiz .lq-back:hover{border-color:rgba(174,177,180,.5);color:#fff}',
   '.lex-quiz .lq-act .lq-b kbd{font:600 10.5px/1 \'Pretendard\',sans-serif;padding:3px 6px;border-radius:5px;border:1px solid rgba(255,255,255,.22);color:rgba(240,237,230,.55)}',
   '.lex-quiz .lq-rate{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0;height:100%}',
-  '.lex-quiz .lq-r{position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:100%;box-sizing:border-box;padding:0 4px;border-radius:10px;',
-  '  font:700 12.5px \'Pretendard\',sans-serif;color:#f0ede6;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);transition:background-color .15s,border-color .15s}',
-  '.lex-quiz .lq-r small{font-size:11px;font-weight:500;color:rgba(240,237,230,.55)}',
-  '.lex-quiz .lq-r:hover{background:rgba(255,255,255,.1)}',
-  '.lex-quiz .lq-r[data-g="again"]{border-color:rgba(255,107,107,.45)}.lex-quiz .lq-r[data-g="again"]:hover{background:rgba(255,107,107,.14)}',
-  '.lex-quiz .lq-r[data-g="good"]{border-color:rgba(232,196,126,.5)}.lex-quiz .lq-r[data-g="good"]:hover{background:rgba(232,196,126,.14)}',
-  '.lex-quiz .lq-r[data-g="easy"]{border-color:rgba(74,222,128,.45)}.lex-quiz .lq-r[data-g="easy"]:hover{background:rgba(74,222,128,.12)}',
+  /* 네 평가 — 각자 색(--c)의 위쪽 빛 줄 · 올리면 그 색으로 번짐 (2026-12-10) */
+  '.lex-quiz .lq-r{--c:232,196,126;position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:100%;box-sizing:border-box;padding:0 4px;border-radius:10px;',
+  '  font:700 12.5px \'Pretendard\',sans-serif;color:#f3efe6;background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.02));border:1px solid rgba(var(--c),.36);',
+  '  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 6px 16px -12px rgba(0,0,0,.9);transition:background-color .2s,border-color .2s,box-shadow .25s,color .2s,transform .12s}',
+  '.lex-quiz .lq-r::before{content:"";position:absolute;left:22%;right:22%;top:-1px;height:2px;border-radius:2px;background:rgba(var(--c),.9);box-shadow:0 0 10px rgba(var(--c),.85);opacity:.5;transition:opacity .2s,left .25s,right .25s}',
+  '.lex-quiz .lq-r small{font-size:11px;font-weight:500;color:rgba(240,237,230,.55);transition:color .2s}',
+  '.lex-quiz .lq-r:hover{color:#fff;background:linear-gradient(180deg,rgba(var(--c),.22),rgba(var(--c),.07));border-color:rgba(var(--c),.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 0 20px -5px rgba(var(--c),.65)}',
+  '.lex-quiz .lq-r:hover::before{opacity:1;left:8%;right:8%}',
+  '.lex-quiz .lq-r:hover small{color:rgba(255,250,240,.82)}',
+  '.lex-quiz .lq-r:active{transform:scale(.97)}',
+  '.lex-quiz .lq-r:focus-visible{outline:2px solid rgba(var(--c),.9);outline-offset:2px}',
+  '.lex-quiz .lq-r[data-g="again"]{--c:255,112,112}.lex-quiz .lq-r[data-g="hard"]{--c:255,166,84}.lex-quiz .lq-r[data-g="good"]{--c:232,196,126}.lex-quiz .lq-r[data-g="easy"]{--c:92,224,140}',
+  /* Space = 알맞음 — 가장 자주 누르는 단추는 처음부터 조금 더 밝게 */
+  '.lex-quiz .lq-r[data-g="good"]{background:linear-gradient(180deg,rgba(232,196,126,.13),rgba(232,196,126,.04))}.lex-quiz .lq-r[data-g="good"]::before{opacity:.85}',
   /* 자판 번호 — 글자(innerText)에는 넣지 않고 귀퉁이에만 */
   '@media (hover:hover){.lex-quiz .lq-r::after{content:attr(data-k);position:absolute;top:4px;left:6px;font:600 9.5px/1 \'Pretendard\',sans-serif;color:rgba(240,237,230,.32)}}',
   '.lex-quiz .lq-kbd{flex:none;height:16px;margin-top:8px;text-align:center;font:500 11px/16px \'Pretendard\',sans-serif;color:rgba(240,237,230,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -462,7 +490,9 @@
   '#lqFocus.on{opacity:1;visibility:visible;transition:opacity .22s ease}',
   '#lqFocus .lqf-card{width:min(680px,100%);outline:none;transform:translateY(10px) scale(.985);transition:transform .34s cubic-bezier(.22,1,.36,1)}',
   '#lqFocus.on .lqf-card{transform:none}',
-  '#lqFocus .lex-quiz{padding:24px 28px;border-radius:18px;background:linear-gradient(180deg,rgba(28,29,33,.97),rgba(14,14,17,.98));border:1px solid rgba(201,169,110,.32);box-shadow:0 40px 90px -30px rgba(0,0,0,.92),inset 0 1px 0 rgba(255,255,255,.06)}',
+  '#lqFocus .lex-quiz{position:relative;isolation:isolate;padding:24px 28px;border-radius:18px;border:1px solid rgba(232,196,126,.24);',
+  '  background:radial-gradient(120% 70% at 50% -16%,rgba(232,196,126,.18),rgba(232,196,126,0) 58%),radial-gradient(90% 70% at 110% 118%,rgba(232,196,126,.09),rgba(232,196,126,0) 62%),' + GRAIN + ',linear-gradient(180deg,rgba(28,29,33,.97),rgba(14,14,17,.98));',
+  '  box-shadow:0 40px 90px -30px rgba(0,0,0,.92),0 0 70px -24px rgba(232,196,126,.45),inset 0 1px 0 rgba(255,236,190,.12)}',
   '#lqFocus .bk-goal-top{margin-bottom:12px}',
   '#lqFocus .bk-goal-top .t{font-size:15px}',
   '#lqFocus .lq-count{font-size:12.5px}',
@@ -494,11 +524,99 @@
   '@media (hover:none){#lqFocus .lq-stage{height:400px}}',
   '@media (max-width:760px){#lqFocus{padding:12px}#lqFocus .lex-quiz{padding:18px 16px 16px}#lqFocus .lq-term{font-size:28px;height:76px;margin:8px 0}#lqFocus .lq-term.s2{font-size:22px}#lqFocus .lq-term.s3{font-size:18px}#lqFocus .lq-def{font-size:15px}#lqFocus .lq-stage{height:400px}}',
   '@media (prefers-reduced-motion:reduce){#lqFocus,#lqFocus.on,#lqFocus .lqf-card{transition:none}}',
-  /* 바뀐 것만 살짝 떠오르게 — 칸의 크기 · 자리는 그대로 */
-  '@keyframes lqIn{from{opacity:.15;transform:translateY(2px)}to{opacity:1;transform:none}}',
-  '.lex-quiz .lq-in{animation:lqIn .18s ease-out}',
+  /* 바뀐 것만 살짝 떠오르게 — 칸의 크기 · 자리는 그대로 (2026-12-10: 흐림이 걷히며) */
+  '@keyframes lqIn{from{opacity:0;transform:translateY(4px);filter:blur(2px)}to{opacity:1;transform:none;filter:none}}',
+  '.lex-quiz .lq-in{animation:lqIn .26s cubic-bezier(.2,.8,.2,1)}',
   '@media (prefers-reduced-motion:reduce){.lex-quiz .lq-in{animation:none}}',
-  'html.nn-bgmode-hero:not(.nn-bgscroll-dark) .lex-quiz .lq-sc.on{color:#fff;background:#3d3a33;border-color:#3d3a33}',
+
+  /* ══ ⑧ 더 고급스럽게 (2026-12-10 v13 · §0-AU) — 크기 · 자리는 그대로, 빛 · 질감 · 움직임만 ══ */
+  /* 금빛 테두리를 따라 천천히 도는 빛 */
+  '@property --lq-a{syntax:"<angle>";inherits:false;initial-value:0deg}',
+  '#lexQuizHost .lex-quiz::before,#lqFocus .lex-quiz::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;z-index:0;',
+  '  background:conic-gradient(from var(--lq-a),rgba(232,196,126,.14) 0deg,rgba(232,196,126,.6) 38deg,rgba(255,241,208,.95) 56deg,rgba(232,196,126,.52) 74deg,rgba(232,196,126,.14) 118deg,rgba(232,196,126,.14) 206deg,rgba(232,196,126,.4) 246deg,rgba(232,196,126,.14) 290deg);',
+  '  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);',
+  '  animation:lqRing 10s linear infinite;opacity:.85;transition:opacity .3s}',
+  '#lexQuizHost .lex-quiz:hover::before,#lqFocus .lex-quiz::before{opacity:1}',
+  '@keyframes lqRing{to{--lq-a:360deg}}',
+  /* 머리 — 카드 아이콘 + 금빛 그라데이션 글자 · 숨 쉬는 네온 */
+  '.lex-quiz .bk-goal-top{position:relative}',
+  '.lex-quiz .bk-goal-top .t{gap:6px;text-shadow:none;animation:lqNeon 3.8s ease-in-out infinite;filter:drop-shadow(0 0 2px rgba(255,220,150,.6)) drop-shadow(0 0 9px rgba(232,196,126,.35))}',
+  '.lex-quiz .bk-goal-top .t .lq-ico{width:14px;height:14px;flex:none;color:#f3d79e}',
+  '.lex-quiz .bk-goal-top .t .lq-tt{background:linear-gradient(180deg,#fff7de 0%,#f3d79e 48%,#c99a45 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}',
+  '@keyframes lqNeon{0%,100%{filter:drop-shadow(0 0 2px rgba(255,220,150,.6)) drop-shadow(0 0 9px rgba(232,196,126,.35))}50%{filter:drop-shadow(0 0 3px rgba(255,232,178,.9)) drop-shadow(0 0 15px rgba(232,196,126,.55))}}',
+  /* 머리 아래 금빛 실선 = 오늘 진행 */
+  '.lex-quiz .lq-pbar{position:absolute;left:0;right:0;bottom:-6px;height:2px;border-radius:2px;overflow:hidden;pointer-events:none;background:rgba(255,255,255,.07)}',
+  '.lex-quiz .lq-pbar > i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:linear-gradient(90deg,#a87d2e,#f3d79e 70%,#fff4d6);box-shadow:0 0 8px rgba(255,214,130,.9)}',
+  '.lex-quiz .lq-count b{color:#ffdf9c;text-shadow:0 0 8px rgba(255,214,130,.5)}',
+  /* 범위 칩 · 크게 단추 */
+  '.lex-quiz .lq-sc{background:rgba(255,255,255,.025);transition:color .2s,background-color .2s,border-color .2s,box-shadow .25s}',
+  '.lex-quiz .lq-sc:not(.on):hover{color:#f3dca6;border-color:rgba(232,196,126,.5);box-shadow:0 0 12px -4px rgba(232,196,126,.6)}',
+  '.lex-quiz .lq-zoom{background:rgba(255,255,255,.03);border-color:rgba(232,196,126,.3);color:rgba(243,220,166,.8)}',
+  '.lex-quiz .lq-zoom:hover{box-shadow:0 0 12px -3px rgba(232,196,126,.7)}',
+  /* 머리 줄 — 그룹 칩은 금빛 · 발음기호 */
+  '.lex-quiz .lq-meta .lq-tag{color:#ecd39c;background:rgba(232,196,126,.08);border-color:rgba(232,196,126,.3)}',
+  '.lex-quiz .lq-ipa{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font:500 12px/1.1 \'Segoe UI\',\'Noto Sans\',\'Lucida Grande\',\'DejaVu Sans\',\'Arial Unicode MS\',sans-serif;color:rgba(243,220,166,.8);letter-spacing:.01em}',
+  '.lex-quiz .lq-ipa:empty{display:none}',
+  '.lex-quiz .lq-meta > .lq-ipa + .lq-undo{margin-left:auto}',
+  '.lex-quiz .lq-prog b{color:#ffdf9c}',
+  '.lex-quiz .lq-undo{border-color:rgba(232,196,126,.28)}',
+  '.lex-quiz .lq-undo:hover{background:rgba(232,196,126,.12);border-color:rgba(232,196,126,.55);color:#fff3d1}',
+  /* 단어 — 금빛 빛무리 */
+  '.lex-quiz .lq-term{color:#fbf6ea;text-shadow:0 0 24px rgba(232,196,126,.22),0 1px 0 rgba(0,0,0,.65)}',
+  /* 🔊 발음 — 단어 오른쪽 */
+  '.lex-quiz .lq-term{position:relative}',
+  '.lex-quiz .lq-term.has-say{padding:0 38px;overflow:visible}',
+  '.lex-quiz .lq-say{position:absolute;right:0;top:50%;width:30px;height:30px;margin-top:-15px;box-sizing:border-box;display:grid;place-items:center;padding:0;cursor:pointer;border-radius:50%;',
+  '  color:#f3d79e;background:radial-gradient(circle at 50% 30%,rgba(232,196,126,.22),rgba(232,196,126,.05));border:1px solid rgba(232,196,126,.48);',
+  '  box-shadow:inset 0 1px 0 rgba(255,236,190,.22),0 0 12px -4px rgba(232,196,126,.6);transition:color .2s,border-color .2s,box-shadow .25s,background-color .2s,transform .12s}',
+  '.lex-quiz .lq-say svg{width:15px;height:15px;display:block}',
+  '.lex-quiz .lq-say:hover{color:#fff3d1;border-color:#f1d08e;box-shadow:inset 0 1px 0 rgba(255,236,190,.3),0 0 0 3px rgba(232,196,126,.12),0 0 20px -2px rgba(232,196,126,.85)}',
+  '.lex-quiz .lq-say:active{transform:scale(.92)}',
+  '.lex-quiz .lq-say:focus-visible{outline:2px solid #f3d79e;outline-offset:2px}',
+  '.lex-quiz .lq-say.say-on{color:#fff6dc;border-color:#f6dc9e;animation:lqSay 1s ease-out infinite}',
+  '@keyframes lqSay{0%{box-shadow:0 0 0 0 rgba(232,196,126,.6),0 0 18px -2px rgba(232,196,126,.85)}100%{box-shadow:0 0 0 12px rgba(232,196,126,0),0 0 18px -2px rgba(232,196,126,.85)}}',
+  /* 뜻 칸 — 가려진 동안 빛이 지나감 · 펼치면 왼쪽 금빛 줄 */
+  '.lex-quiz .lq-def{border-color:rgba(232,196,126,.22);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));color:rgba(240,237,230,.44);transition:border-color .25s,background-color .25s,box-shadow .25s,color .25s}',
+  '.lex-quiz .lq-def:not(.show):hover{border-color:rgba(232,196,126,.55);color:rgba(243,220,166,.86);box-shadow:inset 0 0 26px -12px rgba(232,196,126,.55)}',
+  '.lex-quiz .lq-def:not(.show)::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(105deg,transparent 38%,rgba(255,236,190,.08) 50%,transparent 62%);background-size:260% 100%;animation:lqVeil 4.4s ease-in-out infinite}',
+  '@keyframes lqVeil{0%{background-position:130% 0}60%,100%{background-position:-30% 0}}',
+  '.lex-quiz .lq-def.show{background:linear-gradient(180deg,rgba(232,196,126,.085),rgba(232,196,126,.025));border-color:rgba(232,196,126,.36);color:rgba(248,244,235,.95);box-shadow:inset 0 1px 0 rgba(255,236,190,.08),inset 3px 0 0 rgba(232,196,126,.6)}',
+  '.lex-quiz .lq-def.show.lq-editing{border-color:rgba(232,196,126,.75);box-shadow:0 0 0 3px rgba(232,196,126,.16),0 0 22px -6px rgba(232,196,126,.6)}',
+  '.lex-quiz .lq-pen{border-color:rgba(232,196,126,.3);color:rgba(243,220,166,.75)}',
+  /* [정답 보기] · [다음 단어] — 금빛 유리, 올리면 네온 + 빛이 스쳐 지나감 */
+  '.lex-quiz .lq-act .lq-show,.lex-quiz .lq-act .lq-next:not(.sub){position:relative;overflow:hidden;color:#f6e3b4;letter-spacing:.02em;',
+  '  background:linear-gradient(180deg,rgba(232,196,126,.17),rgba(232,196,126,.05));border-color:rgba(232,196,126,.58);',
+  '  box-shadow:inset 0 1px 0 rgba(255,236,190,.2),inset 0 -1px 0 rgba(0,0,0,.35),0 8px 20px -12px rgba(232,196,126,.6);text-shadow:0 0 10px rgba(255,214,130,.45);',
+  '  transition:color .25s,border-color .25s,background-color .25s,box-shadow .3s,transform .12s}',
+  '.lex-quiz .lq-act .lq-show::after,.lex-quiz .lq-act .lq-next:not(.sub)::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:42%;pointer-events:none;',
+  '  background:linear-gradient(100deg,rgba(255,240,205,0),rgba(255,240,205,.3),rgba(255,240,205,0));transform:skewX(-18deg);transition:left .75s cubic-bezier(.2,.8,.2,1)}',
+  '.lex-quiz .lq-act .lq-show:hover,.lex-quiz .lq-act .lq-next:not(.sub):hover{color:#fff4d6;border-color:#f1d08e;',
+  '  box-shadow:inset 0 1px 0 rgba(255,236,190,.28),0 0 0 1px rgba(241,208,142,.32),0 0 24px -4px rgba(232,196,126,.72),0 10px 24px -12px rgba(232,196,126,.75)}',
+  '.lex-quiz .lq-act .lq-show:hover::after,.lex-quiz .lq-act .lq-next:not(.sub):hover::after{left:125%}',
+  '.lex-quiz .lq-act .lq-b:active{transform:scale(.985)}',
+  '.lex-quiz .lq-act .lq-b.sub,.lex-quiz .lq-back,.lex-quiz .lq-ecancel{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.16);color:rgba(240,237,230,.78)}',
+  '.lex-quiz .lq-act .lq-b.sub:hover,.lex-quiz .lq-back:hover,.lex-quiz .lq-ecancel:hover{border-color:rgba(232,196,126,.5);color:#fff3d1;box-shadow:0 0 14px -5px rgba(232,196,126,.6)}',
+  '.lex-quiz .lq-act .lq-esave{background:linear-gradient(180deg,#f6dfa6,#d9b066);border-color:#f1d08e;color:#1a1306;box-shadow:inset 0 1px 0 rgba(255,248,225,.55),0 0 18px -6px rgba(232,196,126,.8)}',
+  '.lex-quiz .lq-act .lq-esave:hover{background:linear-gradient(180deg,#fbe9bd,#e2bd78)}',
+  /* 자판 안내 — 작은 금빛 키캡 */
+  '.lex-quiz .lq-kbd b{display:inline-block;min-width:8px;padding:0 4px;margin:0 1px;border-radius:4px;font:700 10px/12px \'Pretendard\',sans-serif;color:#f0dcae;background:rgba(232,196,126,.08);border:1px solid rgba(232,196,126,.3);box-shadow:0 1px 0 rgba(0,0,0,.55);text-align:center;vertical-align:1px}',
+  '#lqFocus .lq-kbd b{font-size:11.5px;line-height:15px;padding:0 5px}',
+  /* 끝 화면 */
+  '.lex-quiz .lq-done > b{background:linear-gradient(180deg,#fff7de,#f3d79e 55%,#c99a45);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 8px rgba(232,196,126,.4))}',
+  '.lex-quiz .lq-addnew,.lex-quiz .lq-tk-go{background:linear-gradient(180deg,#f6dfa6,#d9b066);border-color:#f1d08e;box-shadow:inset 0 1px 0 rgba(255,248,225,.55),0 0 16px -6px rgba(232,196,126,.8);transition:box-shadow .25s,transform .12s}',
+  '.lex-quiz .lq-addnew:hover,.lex-quiz .lq-tk-go:hover{background:linear-gradient(180deg,#fbe9bd,#e2bd78);box-shadow:inset 0 1px 0 rgba(255,248,225,.6),0 0 22px -4px rgba(232,196,126,.9)}',
+  '.lex-quiz .lq-addnew:active,.lex-quiz .lq-tk-go:active{transform:scale(.97)}',
+  '.lex-quiz .lq-more{transition:border-color .2s,color .2s,box-shadow .25s}',
+  '.lex-quiz .lq-more:hover{border-color:rgba(232,196,126,.5);color:#fff3d1;box-shadow:0 0 14px -5px rgba(232,196,126,.6)}',
+  '.lex-quiz .lq-tk-w:hover{border-color:rgba(232,196,126,.55);box-shadow:0 0 12px -4px rgba(232,196,126,.55)}',
+  /* 크게 보기 */
+  '#lqFocus .lq-say{width:40px;height:40px;margin-top:-20px}#lqFocus .lq-say svg{width:19px;height:19px}',
+  '#lqFocus .lq-term.has-say{padding:0 50px}',
+  '#lqFocus .lq-ipa{font-size:14px}',
+  '#lqFocus .lq-pbar{bottom:-7px}',
+  '@media (max-width:760px){#lqFocus .lq-term.has-say{padding:0 46px}}',
+  '@media (prefers-reduced-motion:reduce){#lexQuizHost .lex-quiz::before,#lqFocus .lex-quiz::before,.lex-quiz .bk-goal-top .t,.lex-quiz .lq-def:not(.show)::after,.lex-quiz .lq-say.say-on{animation:none}',
+  '  .lex-quiz .lq-act .lq-show::after,.lex-quiz .lq-act .lq-next:not(.sub)::after{transition:none}}',
 
   /* 단어 보드 */
   /* V-4: 칸 높이를 내용에 맞춘다. 세 칸은 가장 긴 칸에 맞춰 같은 높이(최소 420px · 최대 1100px — 넘치면 칸 안에서 스크롤).
@@ -695,6 +813,37 @@
     for (var i = 0; i < gs.length; i++) if (gs[i].id === id) return String(gs[i].name || '').replace(/\s*[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}️]+\s*$/u, '').trim();
     return '';
   }
+  /* 🔊 퀴즈의 영어 발음 (2026-12-10 · nn-say) — 읽을 영어(없으면 '') · 지금 카드 읽기 · 발음기호 채우기 */
+  function sayWord(n){ var S = window.__nnSay; try { return (n && S && S.can && S.can()) ? S.word(n.title) : ''; } catch(e) { return ''; } }
+  function sayCur(){
+    var S = window.__nnSay, w = sayWord(state.cur); if (!S || !w) return false;
+    var host = document.getElementById(focusOn ? 'lqFocusHost' : 'lexQuizHost');
+    var b = host && host.querySelector('.lq-say');
+    S.say(w, { btn: b || null });
+    return true;
+  }
+  function fillIpa(host){
+    var S = window.__nnSay; if (!S || !host || !S.prefetch) return;
+    host.querySelectorAll('.lq-ipa[data-w]').forEach(function(el){
+      if (el.textContent) return;
+      var w = el.getAttribute('data-w');
+      S.prefetch(w).then(function(){
+        var ip = S.ipa(w); if (!ip) return;
+        document.querySelectorAll('.lq-ipa[data-w]').forEach(function(x){ if (x.getAttribute('data-w') === w && !x.textContent) x.textContent = ip; });
+      });
+    });
+  }
+  var lastAutoId = '';
+  function autoSay(){
+    var S = window.__nnSay, n = state.cur;
+    state.sayNext = false;
+    if (!S || !n || !S.pref || !S.pref().auto || lastAutoId === n.id || !sayWord(n)) return;
+    var pane = document.getElementById('page-lexicon');
+    if (!focusOn && (!pane || !pane.offsetParent)) return;
+    lastAutoId = n.id;
+    setTimeout(function(){ if (state.cur === n) sayCur(); }, 160);
+  }
+
   /* 단어 길이에 맞춘 글자 크기 — 칸 높이는 그대로 두고 글자만 줄인다(한글 1 · 영문 0.58 로 셈) */
   function termSize(t){
     var w = 0; String(t || '').split('').forEach(function(ch){ w += /[ㄱ-힣一-鿿]/.test(ch) ? 1 : 0.58; });
@@ -756,8 +905,12 @@
       + groupsTop().map(function(g){ return '<button type="button" class="lq-sc' + (sc === g.id ? ' on' : '') + '" data-sc="' + esc(g.id) + '">' + esc(gname(g.id) || '그룹') + '</button>'; }).join('');
     var zoom = big ? '<button type="button" class="lq-zoom lq-zoom-x" title="작게 보기 (Esc)" aria-label="크게 보기 닫기">✕</button>'
                    : '<button type="button" class="lq-zoom" title="크게 보기 (자판 F)" aria-label="퀴즈 크게 보기">' + ZOOM_SVG + '</button>';
-    var top = '<div class="bk-goal-top"><span class="t">📝 VOCAB QUIZ</span>'
-      + '<span class="lq-hr"><span class="lq-count">복습 <b>' + c.due + '</b> · 새 단어 <b>' + c.fresh + '</b></span>' + zoom + '</span></div>'
+    /* 머리 아래 금빛 실선 = 오늘 진행 (한 만큼 / 한 만큼 + 남은 것) — 2026-12-10 */
+    var done0 = todayDone(), left0 = c.due + c.fresh;
+    var pct = (done0 + left0) ? Math.round(done0 / (done0 + left0) * 100) : 0;
+    var top = '<div class="bk-goal-top"><span class="t">' + QUIZ_ICO + '<span class="lq-tt">VOCAB QUIZ</span></span>'
+      + '<span class="lq-hr"><span class="lq-count">복습 <b>' + c.due + '</b> · 새 단어 <b>' + c.fresh + '</b></span>' + zoom + '</span>'
+      + '<span class="lq-pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span></div>'
       + '<div class="lq-scope">' + chips + '</div>';
 
     if (!c.total){
@@ -787,6 +940,9 @@
     var shown = state.shown;
     var anim = x.anim ? ' lq-in' : '';
     var act, keys;
+    /* 🔊 영어 단어면 발음 단추 · 발음기호 (2026-12-10 · nn-say) */
+    var sw = sayWord(cur), S = window.__nnSay;
+    var pk = sw ? ' · <b>P</b> 발음' : '';
     var editing = shown && state.edit === cur.id;
     if (editing){
       /* 뜻 고치기 (2026-12-02) — 같은 칸 · 같은 높이 안에서. 단추 줄은 [저장] [취소] */
@@ -795,25 +951,28 @@
     } else if (!shown){
       act = '<button type="button" class="lq-b lq-show">정답 보기</button>'
         + (state.practice ? '<button type="button" class="lq-b lq-next sub">다음 →</button>' : '');
-      keys = '자판 <b>Space</b> 정답 보기' + (state.practice ? ' · <b>→</b> 다음' : '') + (undoStack.length ? ' · <b>Z</b> 되돌리기' : '') + (big ? ' · <b>Esc</b> 작게' : ' · <b>F</b> 크게');
+      keys = '자판 <b>Space</b> 정답 보기' + pk + (state.practice ? ' · <b>→</b> 다음' : '') + (undoStack.length ? ' · <b>Z</b> 되돌리기' : '') + (big ? ' · <b>Esc</b> 작게' : ' · <b>F</b> 크게');
     } else if (state.practice){
       act = '<button type="button" class="lq-b lq-next">다음 단어 →</button><button type="button" class="lq-b lq-back sub">복습으로</button>';
-      keys = '자판 <b>Space</b> · <b>→</b> 다음 단어' + (big ? ' · <b>Esc</b> 작게' : '');
+      keys = '자판 <b>Space</b> · <b>→</b> 다음 단어' + pk + (big ? ' · <b>Esc</b> 작게' : '');
     } else {
       var pa = planAll(cur);
       act = '<div class="lq-rate">' + ['again', 'hard', 'good', 'easy'].map(function(g, i){
         var nm = { again:'다시', hard:'어려움', good:'알맞음', easy:'쉬움' }[g];
         return '<button type="button" class="lq-r" data-g="' + g + '" data-k="' + (i + 1) + '">' + nm + '<small>' + label(pa[g].ivl) + '</small></button>';
       }).join('') + '</div>';
-      keys = '자판 <b>1</b>~<b>4</b> 평가 · <b>Space</b> 알맞음 · <b>E</b> 뜻 고치기' + (undoStack.length ? ' · <b>Z</b>' : '');
+      keys = '자판 <b>1</b>~<b>4</b> 평가 · <b>Space</b> 알맞음 · <b>E</b> 뜻 고치기' + pk + (undoStack.length ? ' · <b>Z</b>' : '');
     }
+    var ipaNow = sw && S && S.ipa ? S.ipa(sw) : '';
     var pl = state.pset ? practicePool().length : 0;
     var tags = (tagName ? '<span class="lq-tag">' + esc(tagName) + '</span>' : '')
       + (state.practice ? '<span class="lq-tag">' + (state.pset ? '헷갈린 단어 ' + (((state.pidx || 0) % Math.max(1, pl)) + 1) + '/' + pl + ' · 기록 안 함' : '연습 · 기록 안 함') + '</span>' : '');
     gp.innerHTML = top
       + '<div class="lq-stage">'
-      +   metaRow(tags)
-      +   '<div class="lq-term' + termSize(cur.title) + '"><span class="' + anim.trim() + '">' + esc(cur.title) + '</span></div>'
+      +   metaRow(tags + (sw ? '<span class="lq-ipa" data-w="' + esc(sw) + '">' + esc(ipaNow) + '</span>' : ''))
+      +   '<div class="lq-term' + termSize(cur.title) + (sw ? ' has-say' : '') + '"><span class="' + anim.trim() + '">' + esc(cur.title) + '</span>'
+      +     (sw ? '<button type="button" class="lq-say" data-w="' + esc(sw) + '" title="‘' + esc(sw) + '’ 발음 듣기 (자판 P · 곧바로 한 번 더 누르면 천천히)" aria-label="‘' + esc(sw) + '’ 발음 듣기">' + S.ICON + '</button>' : '')
+      +   '</div>'
       +   (editing
             ? '<div class="lq-def show lq-editing"><textarea class="lq-edit" spellcheck="false" aria-label="뜻 고치기">' + esc(state.editText != null ? state.editText : def) + '</textarea></div>'
             : '<div class="lq-def' + (shown ? ' show' : '') + '"><div class="lq-dsc"><span class="' + ((shown && x.justShown) || anim ? 'lq-in' : '') + '">' + (shown ? esc(def) : '뜻을 떠올려 보세요 · 누르면 정답') + '</span></div>'
@@ -839,9 +998,10 @@
   function refresh(){
     var x = prep();
     var host = document.getElementById('lexQuizHost');
-    if (host){ host.innerHTML = ''; host.appendChild(build(false, x)); markOverflow(host); }
+    if (host){ host.innerHTML = ''; host.appendChild(build(false, x)); markOverflow(host); fillIpa(host); }
     if (focusOn) paintFocus(x);
     state.anim = false; state.justShown = false;
+    if (state.sayNext) autoSay();
     fitQuiz();
   }
 
@@ -852,7 +1012,7 @@
   function paintFocus(x){
     var fh = document.getElementById('lqFocusHost'); if (!fh || !focusOn) return;
     var own = !x; x = x || prep();
-    fh.innerHTML = ''; fh.appendChild(render(x, true)); markOverflow(fh);
+    fh.innerHTML = ''; fh.appendChild(render(x, true)); markOverflow(fh); fillIpa(fh);
     if (own){ state.anim = false; state.justShown = false; }
   }
   function openFocus(){
@@ -967,7 +1127,7 @@
       /* 헷갈린 단어 연습 — 무작위가 아니라 차례로 돈다 */
       state.pidx = ((state.pidx || 0) + 1) % all.length; pick = all[state.pidx];
     } else if (all.length > 1){ var guard = 0; while (pick === state.cur && guard++ < 20) pick = all[Math.floor(Math.random() * all.length)]; }
-    state.cur = pick; state.shown = false; state.edit = null; state.editText = null; state.anim = true; state.at = Date.now(); refresh();
+    state.cur = pick; state.shown = false; state.edit = null; state.editText = null; state.anim = true; state.at = Date.now(); state.sayNext = true; refresh();
   }
   function startPractice(ids){
     state.practice = true; state.pset = (ids && ids.length) ? ids.slice() : null; state.pidx = 0;
@@ -1019,6 +1179,9 @@
     });
     var tg = gp.querySelector('.lq-tk-go');
     if (tg) tg.onclick = function(e){ e.stopPropagation(); startPractice(trickyToday().map(function(o){ return o.n.id; })); };
+    /* 🔊 발음 (2026-12-10) */
+    var sy = gp.querySelector('.lq-say');
+    if (sy) sy.onclick = function(e){ e.stopPropagation(); var S = window.__nnSay; if (S) S.say(sy.getAttribute('data-w'), { btn: sy }); };
   }
   function grade(g){
     if (!state.cur || state.practice || !state.shown || state.edit) return;
@@ -1026,7 +1189,7 @@
     var snap = snapshot(state.cur);
     snap.log = rate(state.cur, g) || null;
     undoStack.push(snap); if (undoStack.length > 20) undoStack.shift();
-    state.cur = null; state.shown = false; state.at = Date.now();
+    state.cur = null; state.shown = false; state.at = Date.now(); state.sayNext = true;
     refresh();
   }
   /* ── 퀴즈에서 바로 뜻 고치기 (2026-12-02 · 회장님이 고른 제안) ──
@@ -1094,6 +1257,11 @@
       e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) doUndo(); return;
     }
     if (!state.cur) return;
+    /* P = 영어 발음 듣기 (2026-12-10) — 영어 단어일 때만 */
+    if ((e.code === 'KeyP' || e.key === 'p' || e.key === 'P') && !e.repeat){
+      if (sayWord(state.cur)){ e.preventDefault(); e.stopImmediatePropagation(); sayCur(); }
+      return;
+    }
     var digit = /^(Digit|Numpad)[1-4]$/.test(e.code);
     if (e.repeat && (space || enter || digit || e.key === 'ArrowRight')){ e.preventDefault(); return; }
     if (state.practice){

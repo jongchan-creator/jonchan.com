@@ -1,6 +1,25 @@
 /* ══════════════════════════════════════════════════════════════════════
    NEWNORMAL — 사전 바로 찾기 (nn-lookup.js, 2026-11-11)
 
+   2026-12-10 v10 — 찾기 정확도 · 영어 발음 (§0-AU)
+     회장님: "룩업의 단어 검색 정확성이 좀 많이 떨어지네(‘레퍼럴’ → 비트코인 ATM · WCW 월드 태그팀 챔피언십). 확실하게 보완해봐."
+     원인: 위키백과를 '본문 전체 검색'으로 불러 그대로 보여 줬다 — 본문 어딘가에 그 말이 한 번만 나와도 맨 위에 떴다.
+     이제 결과마다 '얼마나 맞는가'(relScore)를 매겨 세 층으로 나눈다.
+       · 일치 — 제목이 같음 · 괄호 앞이 같음(듀레이션 (금융)) · 괄호 속 원어가 같음(듀레이션(Duration)) · 넘겨주기 · 낱말꼴(천착하다)
+       · 비슷한 제목 — 제목이 그 말로 시작하거나 그 말을 품음(레퍼럴 마케팅)
+       · 본문에 나옴 — 제목엔 없지만 첫 두 문장에 그 말이 있음(영어는 낱말 경계로만)
+       · 어디에도 없으면 버린다 — 예전 '비트코인 ATM' 같은 것
+     보여 주기: 일치가 하나라도 있으면 일치만 카드로, 나머지는 아래 '관련 항목' 칩(누르면 그 말로 다시 찾기).
+               일치가 없으면 가까운 것 3개까지만 카드로 + "꼭 맞는 항목이 없어 가까운 것을 보여 드려요".
+               검색 엔진이 고쳐 준 말이 있으면 "혹시 ‘…’?" 단추.
+     위키백과는 ① 제목 그대로(넘겨주기 따라감) ② 검색 → 위 점수로 거르고 줄 세운 뒤 ③ 남은 문서의 첫 문단만 받아 온다.
+     ★ 외래어의 영어 원어 (srcLoan) — '레퍼럴'처럼 영어를 한글로 적은 말은 국어 · 경제 사전 · 위키백과에 없을 때가 많다.
+       다른 사전에 일치가 없을 때만 한→영 번역(MyMemory)으로 원어 후보를 받고, 한글 소리와 영어 철자의 '자음 뼈대'가
+       맞고(레퍼럴 R-P-R ↔ referral R-P-R) 영어 사전에 실제로 있는 낱말일 때만 '영어 원어' 카드(한글 뜻 · 발음 · 영영 풀이)로 보여 준다.
+       뜻만 같은 다른 말(주식 → stock) · 소리만 옮긴 로마자(repeoreol)는 걸러진다.
+     🔊 영어 발음 — 영어 결과에 [미국] [영국] 단추 + 발음기호 (nn-say.js). 원어민 녹음이 있으면 녹음, 없으면 기기 음성.
+       받아 온 녹음 주소는 이 기기에 기억해 두어 내 단어 카드 · VOCAB QUIZ 의 🔊 도 같은 녹음을 쓴다.
+
    2026-12-08 v9 — 겹치는 단어 (§0-AT): 이미 내 사전에 있는 말을 저장하려 하면 바로 만들지 않고
      [기존 카드에 뜻 더하기] [따로 새 카드로] [그 카드 보기] 중에서 고르게 한다. 같은 말로 보는 기준(dupOf)은
      띄어쓰기 · 대소문자 · 가운뎃점 · 하이픈 · 마침표 · 빗금 · 따옴표를 빼고 같거나, 괄호 앞 부분이 같을 때.
@@ -60,6 +79,39 @@
   }
   function isEnglish(q){ return /^[A-Za-z][A-Za-z\s\-'.]*$/.test(q); }
   function hasHangul(s){ return /[가-힣]/.test(s); }
+
+  /* ════════ 얼마나 맞는 결과인가 (2026-12-10 v10 · §0-AU) ════════
+     점수: 100 제목이 같음 · 92 괄호 앞이 같음 · 90 괄호 속 원어 · 낱말꼴(…하다) · 넘겨주기 ·
+           70 제목이 그 말로 시작 · 60 제목이 그 말을 품음 · 45 찾은 말이 제목을 품음(기준금리 인하 ⊃ 기준금리) ·
+           30 첫 두 문장에 나옴 · 0 버림.  88 이상 = 일치 · 45 이상 = 비슷한 제목 · 그 아래 = 본문에 나옴 */
+  function isLatin(q){ return /^[A-Za-z][A-Za-z0-9\s\-'.&]*$/.test(String(q || '').trim()); }
+  function escRe(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function wordRe(q){
+    return new RegExp('(^|[^a-z0-9])' + escRe(String(q).toLowerCase().trim()).replace(/\s+/g, '[\\s\\-]+') + '(?=$|[^a-z0-9])');
+  }
+  /* 글 속에 그 말이 있나 — 영어는 낱말 경계로(art ≠ start), 한글은 띄어쓰기 · 문장부호를 빼고 */
+  function hasTerm(text, q){
+    if (!text || !q) return false;
+    if (isLatin(q)) return wordRe(q).test(String(text).toLowerCase());
+    var nq = normT(q);
+    return nq.length >= 1 && normT(text).indexOf(nq) >= 0;
+  }
+  var DERIV = /^(하다|되다|시키다|히|이|적|스럽다|롭다|거리다|대다)$/;
+  function relScore(title, q){
+    var nt = normT(title), nq = normT(q);
+    if (!nt || !nq) return 0;
+    if (nt === nq) return 100;
+    var bt = baseT(title);
+    if (bt && bt === nq) return 92;
+    var par = /[(（\[]\s*([^)）\]]+?)\s*[)）\]]/.exec(String(title));
+    if (par && normT(par[1]) === nq) return 90;
+    var lat = isLatin(q);
+    if (!lat && nt.indexOf(nq) === 0 && DERIV.test(nt.slice(nq.length))) return 90;
+    if (lat ? wordRe(q).test(String(title).toLowerCase()) : nt.indexOf(nq) >= 0) return nt.indexOf(nq) === 0 ? 70 : 60;
+    if (bt.length >= 2 && nq.indexOf(bt) >= 0) return 45;
+    return 0;
+  }
+  function tierOf(s){ return s >= 88 ? 'exact' : (s >= 45 ? 'near' : 'mention'); }
 
   /* 앞에서 n 문장만 — 카드에 넣기 좋은 길이로 */
   function brief(text, n, max){
@@ -143,18 +195,19 @@
     }).then(function(j){
       if(!good(j)) return {list: [], note: 'unreachable'};
       var rows = (j.StatisticWord && j.StatisticWord.row) || [];
-      var ql = q.toLowerCase().replace(/\s+/g, '');
+      if(!Array.isArray(rows)) rows = [rows];
+      /* 2026-12-10: 표제어가 그 말과 맞는 것만(점수) — 표제어엔 없고 풀이 첫 두 문장에만 나오면 '본문에 나옴', 그 밖은 버린다 */
       var list = rows.map(function(r){
         return { word: clean(r.WORD || r.word || ''), text: clean(r.CONTENT || r.content || '') };
-      }).filter(function(r){ return r.word && r.text; });
-      /* 딱 맞는 말이 먼저, 그다음 짧은 말 */
-      list.sort(function(a, b){
-        var ax = a.word.toLowerCase().replace(/\s+/g, '') === ql ? 0 : 1;
-        var bx = b.word.toLowerCase().replace(/\s+/g, '') === ql ? 0 : 1;
-        return ax - bx || a.word.length - b.word.length;
-      });
-      return {list: list.slice(0, 3).map(function(r){
-        var it = { src: 'ecos', badge: '한국은행 경제용어', kind: 'econ', title: r.word,
+      }).filter(function(r){ return r.word && r.text; }).map(function(r){
+        r.sc = relScore(r.word, q);
+        if(!r.sc && normT(q).length >= 2 && hasTerm(sents(r.text, 2).join(' '), q)) r.sc = 30;
+        return r;
+      }).filter(function(r){ return r.sc > 0; });
+      /* 잘 맞는 말이 먼저, 같으면 짧은 말 */
+      list.sort(function(a, b){ return b.sc - a.sc || a.word.length - b.word.length; });
+      return {list: list.slice(0, 4).map(function(r){
+        var it = { src: 'ecos', badge: '한국은행 경제용어', kind: 'econ', title: r.word, score: r.sc,
                    full: r.text, short: brief(r.text, 2, 240),
                    url: 'https://www.bok.or.kr/portal/ecEdu/ecWordDicary/search.do?menuNo=200688' };
         it.pcs = sents(r.text, 10).map(function(s){ return {t: s}; });
@@ -163,28 +216,90 @@
     });
   }
 
-  /* ════════ 출처 ② 한국어 위키백과 ════════ */
+  /* ════════ 출처 ② 한국어 위키백과 — 2026-12-10 v10 다시 씀 ════════
+     예전: 본문 전체 검색(generator=search) 결과를 순서대로 그대로 → '레퍼럴'에 본문 어딘가에 그 말이 한 번 나온
+           '비트코인 ATM' · 'WCW 월드 태그팀 챔피언십'이 떴다.
+     이제: ① 제목 그대로 찾기(넘겨주기를 따라감 — '양적완화' → '양적 완화')
+           ② 검색 결과 12개 — 제목 · 넘겨주기 제목으로 점수(relScore). 제목에 없는 것은 앞 6개만 후보로 두고
+           ③ 후보들의 첫 문단을 한 번에 받아, 제목에 없던 것은 첫 두 문장에 그 말이 있을 때만 남긴다(본문에 나옴 · 30점).
+           동음이의 안내 문서는 뺀다. 검색 엔진이 고친 말(suggestion · rewrittenquery)은 '혹시 …?' 로 쓴다. */
   function srcWiki(q, n){
-    var u = 'https://ko.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=' + encodeURIComponent(q)
-          + '&gsrlimit=' + n + '&prop=extracts%7Cinfo&inprop=url&exintro=1&explaintext=1&exsentences=4&exlimit=' + n
-          + '&redirects=1&format=json&origin=*';
-    return getJSON(u).then(function(j){
-      var pages = j && j.query && j.query.pages;
-      if(!pages) return {list: [], note: j ? '' : 'unreachable'};
-      var arr = Object.keys(pages).map(function(k){ return pages[k]; })
-        .sort(function(a, b){ return (a.index || 0) - (b.index || 0); });
-      var list = [];
-      arr.forEach(function(p){
-        var t = clean(p.extract);
-        if(!t || t.length < 20) return;
-        if(/(다음을 가리킨다|다른 뜻은 다음과 같다|다음 뜻으로 쓰인다|동음이의)/.test(t)) return;   /* 동음이의 안내 문서 */
-        var it = { src: 'wiki', badge: '위키백과', kind: 'general', title: clean(p.title),
-                   full: t, short: brief(t, 2, 240),
-                   url: p.fullurl || ('https://ko.wikipedia.org/wiki/' + encodeURIComponent(p.title)) };
-        it.pcs = sents(t, 8).map(function(s){ return {t: s}; });
-        list.push(prep(it, it.pcs.map(function(pc, j){ return j < 2; })));
+    q = String(q || '').replace(/[|#<>\[\]{}]/g, ' ').replace(/\s+/g, ' ').trim();
+    var API = 'https://ko.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*';
+    var EX = '&prop=extracts%7Cinfo%7Cpageprops&inprop=url&ppprop=disambiguation&exintro=1&explaintext=1&exsentences=4&exlimit=max&redirects=1';
+    function arr(p){ return !p ? [] : (Array.isArray(p) ? p : Object.keys(p).map(function(k){ return p[k]; })); }
+    function disamb(p, t){ return !!(p.pageprops && p.pageprops.disambiguation != null) || /(다음을 가리킨다|다른 뜻은 다음과 같다|다음 뜻으로 쓰인다|동음이의)/.test(t); }
+    if(!q) return Promise.resolve({list: []});
+    var pT = getJSON(API + '&titles=' + encodeURIComponent(q) + EX);
+    var pS = getJSON(API + '&list=search&srsearch=' + encodeURIComponent(q) + '&srlimit=12&srnamespace=0'
+                     + '&srprop=redirecttitle%7Csectiontitle&srinfo=suggestion%7Crewrittenquery&srenablerewrites=1');
+    return Promise.all([pT, pS]).then(function(r){
+      var jT = r[0], jS = r[1];
+      if(!jT && !jS) return {list: [], note: 'unreachable'};
+      var cand = {}, order = [];
+      function put(title, sc, i, page){
+        var k = String(title || ''); if(!k) return;
+        var c = cand[k];
+        if(!c){ c = cand[k] = {title: k, sc: sc, i: i, page: page || null}; order.push(c); }
+        else { if(sc > c.sc) c.sc = sc; if(i < c.i) c.i = i; if(page && !c.page) c.page = page; }
+      }
+      /* ① 제목 그대로 */
+      var qT = jT && jT.query;
+      if(qT){
+        var redir = arr(qT.redirects);
+        arr(qT.pages).forEach(function(p){
+          if(!p || p.missing != null && p.missing !== false || p.invalid) return;
+          var via = redir.some(function(x){ return x && x.to === p.title && normT(x.from) === normT(q); });
+          put(p.title, relScore(p.title, q) || (via ? 90 : 0), -1, p);
+        });
+      }
+      /* ② 검색 */
+      var qS = jS && jS.query, sug = '';
+      if(qS){
+        var si = qS.searchinfo || {};
+        sug = String(si.suggestion || si.rewrittenquery || '');
+        arr(qS.search).forEach(function(s, i){
+          if(!s || !s.title) return;
+          var sc = relScore(s.title, q);
+          if(!sc && s.redirecttitle && relScore(s.redirecttitle, q) >= 88) sc = 88;     /* 그 말에서 넘어오는 문서 */
+          if(!sc && i >= 6) return;
+          put(s.title, sc, i, null);
+        });
+      }
+      /* ③ 남은 후보의 첫 문단 */
+      var need = order.filter(function(c){ return !c.page; }).map(function(c){ return c.title; }).slice(0, 12);
+      var pX = need.length ? getJSON(API + '&titles=' + encodeURIComponent(need.join('|')) + EX) : Promise.resolve(null);
+      return pX.then(function(jX){
+        var qX = jX && jX.query;
+        if(qX){
+          var rd = arr(qX.redirects), nm = arr(qX.normalized);
+          arr(qX.pages).forEach(function(p){
+            if(!p || p.missing != null && p.missing !== false) return;
+            var c = cand[p.title];
+            if(!c) rd.concat(nm).forEach(function(x){ if(!c && x && x.to === p.title && cand[x.from]) c = cand[x.from]; });
+            if(c && !c.page) c.page = p;
+          });
+        }
+        var list = [], nq = normT(q), seen = {};
+        order.forEach(function(c){
+          var p = c.page; if(!p || seen[p.title]) return;
+          var t = clean(p.extract);
+          if(!t || t.length < 20 || disamb(p, t)) return;
+          var sc = Math.max(c.sc, relScore(p.title, q));
+          if(!sc){
+            if(nq.length < 2 || !hasTerm(sents(t, 2).join(' '), q)) return;   /* 첫 두 문장에 그 말이 없으면 버린다 */
+            sc = 30;
+          }
+          seen[p.title] = 1;
+          var it = { src: 'wiki', badge: '위키백과', kind: 'general', title: clean(p.title), score: sc, wi: c.i,
+                     full: t, short: brief(t, 2, 240),
+                     url: p.fullurl || ('https://ko.wikipedia.org/wiki/' + encodeURIComponent(p.title)) };
+          it.pcs = sents(t, 8).map(function(s){ return {t: s}; });
+          list.push(prep(it, it.pcs.map(function(pc, j){ return j < 2; })));
+        });
+        list.sort(function(a, b){ return b.score - a.score || a.wi - b.wi; });
+        return {list: list.slice(0, Math.max(n || 3, 5)), suggest: sug};
       });
-      return {list: list};
     });
   }
 
@@ -219,13 +334,14 @@
           byWord[w].senses.push({pos: pos, text: d});
         });
       });
-      /* 찾은 말과 똑같은 표제어를 먼저 */
-      var ql = q.replace(/\s+/g, '');
-      order.sort(function(a, b){ return (a === ql ? 0 : 1) - (b === ql ? 0 : 1); });
-      return {list: order.slice(0, 2).map(function(w){
+      /* 찾은 말과 똑같은 표제어를 먼저 — 2026-12-10: 점수로(천착 100 · 천착하다 90 · 그 밖 30) */
+      var scOf = {};
+      order.forEach(function(w){ scOf[w] = relScore(w, q) || 30; });
+      order.sort(function(a, b){ return scOf[b] - scOf[a]; });
+      return {list: order.slice(0, 3).map(function(w){
         var d = byWord[w].defs;
         function join(n){ return d.length === 1 ? d[0] : d.slice(0, n).map(function(x, i){ return NUM[i] + ' ' + x; }).join(' '); }
-        var it = { src: 'std', badge: '표준국어대사전', kind: 'general', title: w,
+        var it = { src: 'std', badge: '표준국어대사전', kind: 'general', title: w, score: scOf[w],
                    full: join(6), short: join(2),
                    url: 'https://stdict.korean.go.kr/search/searchResult.do?searchKeyword=' + encodeURIComponent(w) };
         /* 조각: 뜻(최대 6개)마다 문장으로. s = 몇 번째 뜻, lead = 그 뜻의 첫 문장 */
@@ -242,9 +358,10 @@
   var POS = {noun:'명', verb:'동', adjective:'형', adverb:'부', preposition:'전', conjunction:'접', pronoun:'대', interjection:'감'};
   function srcEnglish(q){
     var word = q.trim();
-    var one = !/\s/.test(word);
+    /* 2026-12-10: 세 낱말까지는 영어 사전에도 물어본다(hedge fund · ice cream 같은 붙은 말) */
+    var few = word.split(/\s+/).length <= 3;
     var pKo = getJSON('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(word) + '&langpair=en%7Cko');
-    var pEn = one ? getJSON('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word.toLowerCase())) : Promise.resolve(null);
+    var pEn = few ? getJSON('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word.toLowerCase())) : Promise.resolve(null);
     return Promise.all([pKo, pEn]).then(function(r){
       var ko = [], seen = {};
       function add(t){
@@ -289,8 +406,12 @@
         src: 'en', badge: '영어 사전', kind: 'english', title: (d && d.word) || word,
         full: parts.join(' · '), short: simple, rows: 2,
         url: 'https://en.dict.naver.com/#/search?query=' + encodeURIComponent(word),
-        ko: ko, phon: phon
+        ko: ko, phon: phon, hasDef: defs.length > 0
       };
+      it.score = relScore(it.title, word) || 70;
+      /* 🔊 발음 (2026-12-10) — 원어민 녹음 주소 · 미국/영국 발음기호를 골라 이 기기에 기억(nn-say) */
+      it.say = it.title;
+      try{ var S = window.__nnSay; it.au = (S && S.learn && Array.isArray(r[1])) ? S.learn(it.title, r[1]) : null; }catch(e){ it.au = null; }
       /* 조각: 한글 뜻 하나하나 · 발음 · 영영 풀이 · 예문 — 처음에는 한글 뜻만(없으면 첫 풀이) */
       it.pcs = [];
       ko.forEach(function(t){ it.pcs.push({t: t, k: 'ko'}); });
@@ -298,6 +419,117 @@
       defs.forEach(function(x){ it.pcs.push({t: x.t, k: 'def', pos: x.p}); });
       if(ex) it.pcs.push({t: ex, k: 'ex'});
       return {list: [prep(it, it.pcs.map(function(pc, j){ return ko.length ? pc.k === 'ko' : (pc.k === 'def' && j === (phon ? 1 : 0)); }))]};
+    });
+  }
+
+  /* ════════ 출처 ④ 외래어의 영어 원어 (2026-12-10 v10 · §0-AU) ════════
+     '레퍼럴'처럼 영어를 한글로 적은 말 — 다른 사전에 일치가 없을 때만 부른다(search 에서).
+     ① 한→영 번역(MyMemory)에서 원어 후보(세 낱말까지 · 그 안의 낱말 하나하나도)
+     ② 한글 소리와 영어 철자의 '자음 뼈대'를 견준다 — 같은 무리로 묶는 소리: ㄱㅋㄲ/k·c·g·q · ㄷㅌㄸ/d·t · ㅂㅍㅃ/b·p·f·v ·
+        ㅅㅆㅈㅊㅉ/s·z·j·ch·sh · ㄹ/l·r · 받침 ㅇ/ng · 받침 ㅅ/t (마켓). 모음 · ㅎ · 반모음(w·y)은 보지 않고, 모음 앞이 아닌 r(마켓 · 숏)과
+        끝의 묵음 e(코어 · 레이트)는 소리가 없는 것으로 본다. 거의 같으면(짧으면 똑같이, 4개↑ 하나 · 7개↑ 둘까지 달라도) 원어로 인정.
+        레퍼럴 RPR = referral RPR · 듀레이션 TRSN = duration · 리밸런싱 RPRNSG = rebalancing · 주식 SK ≠ stock STK
+     ③ 영어 사전(Free Dictionary)에 풀이가 실제로 있을 때만 — 로마자로 옮긴 소리(repeoreol)나 고유명사는 빠진다. */
+  var CHO_C = ['K','K','N','T','T','R','M','P','P','S','S','','S','S','S','K','T','P','H'];
+  var JONG_C = ['','K','K','K','N','N','N','T','R','R','R','R','R','R','R','R','M','P','P','T','T','G','T','T','K','T','P',''];
+  function squeeze(s){ return s.replace(/(.)\1+/g, '$1'); }
+  function skKo(s){
+    var out = '';
+    for(var i = 0; i < s.length; i++){
+      var c = s.charCodeAt(i) - 0xAC00;
+      if(c < 0 || c > 11171) continue;
+      out += CHO_C[Math.floor(c / 588)] + JONG_C[c % 28];
+    }
+    return squeeze(out.replace(/H/g, ''));
+  }
+  function skEn(w){
+    w = String(w || '').toLowerCase().replace(/[^a-z]/g, '');
+    var n = w.length, out = '', i = 0;
+    var M = {b:'P', p:'P', f:'P', v:'P', d:'T', t:'T', k:'K', s:'S', z:'S', j:'S', m:'M', n:'N'};
+    function isV(ch){ return !!ch && 'aeiou'.indexOf(ch) >= 0; }
+    function vAt(j){                                   /* j 자리가 소리 나는 모음인가 (끝의 묵음 e 는 아님) */
+      var ch = w.charAt(j); if(!ch) return false;
+      if(ch === 'e' && j === n - 1 && j > 1) return false;
+      return isV(ch) || (ch === 'y' && j > 0);
+    }
+    while(i < n){
+      var c = w.charAt(i), d = w.charAt(i + 1), t3 = w.substr(i, 3), t4 = w.substr(i, 4);
+      if(isV(c) || (c === 'y' && i > 0)){ i++; continue; }
+      if(t4 === 'tion' || t4 === 'sion'){ out += 'SN'; i += 4; continue; }
+      if(t3 === 'dge'){ out += 'S'; i += 2; continue; }
+      if(t3 === 'tch'){ out += 'S'; i += 3; continue; }
+      if(c === 't' && d === 'u' && w.charAt(i + 2) === 'r'){ out += 'S'; i += 2; continue; }   /* venture 벤처 */
+      if(c === 't' && d === 'i' && vAt(i + 2)){ out += 'S'; i += 2; continue; }                 /* ratio 레이쇼 */
+      if(c === 'c' && d === 'i' && vAt(i + 2)){ out += 'S'; i += 2; continue; }                 /* special 스페셜 */
+      if(c === 'c' && d === 'k'){ out += 'K'; i += 2; continue; }
+      if(c === 'c' && d === 'c'){ out += /[eiy]/.test(w.charAt(i + 2)) ? 'KS' : 'K'; i += 2; continue; }
+      if((c === 'c' || c === 's') && d === 'h'){ out += 'S'; i += 2; continue; }
+      if(c === 'p' && d === 'h'){ out += 'P'; i += 2; continue; }
+      if(c === 't' && d === 'h'){ out += 'S'; i += 2; continue; }                               /* growth 그로스 · health 헬스 */
+      if(c === 'g' && d === 'h'){ i += 2; continue; }
+      if(c === 'q'){ out += 'K'; i += (d === 'u' ? 2 : 1); continue; }
+      if(c === 'x'){ out += 'KS'; i++; continue; }
+      if(c === 'w' || c === 'h' || c === 'y'){ i++; continue; }
+      if(c === 'n' && d === 'g' && /[eiy]/.test(w.charAt(i + 2))){ out += 'NS'; i += 2; continue; }            /* exchange 익스체인지 · range 레인지 */
+      if(c === 'n' && d === 'g'){ out += 'G'; i += 2; if(/[lr]/.test(w.charAt(i))) out += 'K'; continue; }
+      if(c === 'n' && d === 'k'){ out += 'GK'; i += 2; continue; }
+      if(c === 'r'){ if(i === 0 || vAt(i + 1)) out += 'R'; i++; continue; }
+      if(c === 'l'){ out += 'R'; i++; continue; }
+      if(c === 'c'){ out += /[eiy]/.test(d) ? 'S' : 'K'; i++; continue; }
+      if(c === 'g'){ out += (/[eiy]/.test(d) && i > 0) ? 'S' : 'K'; i++; continue; }
+      if(M[c]) out += M[c];
+      i++;
+    }
+    return squeeze(out);
+  }
+  function lev(a, b){
+    if(a === b) return 0;
+    var m = a.length, n = b.length, prev = [], cur, i, j;
+    if(!m) return n; if(!n) return m;
+    for(j = 0; j <= n; j++) prev[j] = j;
+    for(i = 1; i <= m; i++){
+      cur = [i];
+      for(j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+      prev = cur;
+    }
+    return prev[n];
+  }
+  function loanMatch(ko, en){
+    if(ko.replace(/[^가-힣]/g, '').length < 2) return false;
+    var a = skKo(ko), b = skEn(en);
+    if(!a || !b) return false;
+    var d = lev(a, b), L = Math.min(a.length, b.length);
+    return d === 0 || (d === 1 && L >= 4) || (d === 2 && L >= 7);
+  }
+  function srcLoan(q){
+    q = String(q || '').trim();
+    if(!/^[가-힣\s]+$/.test(q) || q.replace(/\s/g, '').length < 2) return Promise.resolve({list: []});
+    return getJSON('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(q) + '&langpair=ko%7Cen', 7000).then(function(m){
+      var cands = [];
+      function add(t){
+        t = clean(t).replace(/[.。!?]+$/, '').trim().toLowerCase();
+        if(!/^[a-z][a-z\s\-']*$/.test(t)) return;
+        var ws = t.split(/\s+/);
+        if(ws.length <= 3 && cands.indexOf(t) < 0) cands.push(t);
+        if(ws.length > 1) ws.forEach(function(x){ if(x.length >= 3 && cands.indexOf(x) < 0) cands.push(x); });
+      }
+      if(m && m.responseData) add(m.responseData.translatedText);
+      ((m && m.matches) || []).forEach(function(x){ if(x) add(x.translation); });
+      var hit = '';
+      cands.some(function(c){
+        if(loanMatch(q, c)){ hit = c; return true; }
+        var s1 = c.replace(/(ies)$/, 'y').replace(/([^s])s$/, '$1');       /* 여러 꼴(referrals) → 하나 */
+        if(s1 !== c && loanMatch(q, s1)){ hit = s1; return true; }
+        return false;
+      });
+      if(!hit) return {list: []};
+      return srcEnglish(hit).then(function(res){
+        var it = res && res.list && res.list[0];
+        if(!it || !it.hasDef) return {list: []};
+        it.loan = q; it.say = it.title; it.badge = '영어 원어'; it.kind = 'general'; it.score = 95;
+        it.title = q + ' (' + it.title + ')';
+        return {list: [it]};
+      });
     });
   }
 
@@ -363,12 +595,16 @@
     var picking = !!(r.pcs && r.pcs.length > 1);
     if(!r.sel) r.sel = [];
     r.made = compose(r) || r.short || '';   /* 지금 칸에 들어간 글 — 손으로 고쳤는지 알아보는 기준 */
-    return '<div class="lk-card lk-' + r.src + '" data-i="' + i + '">'
+    return '<div class="lk-card lk-' + r.src + (r.loan ? ' lk-loanc' : '') + '" data-i="' + i + '">'
       + '<div class="lk-ch"><span class="lk-badge">' + esc(r.badge) + '</span>'
+      +   (r.rel === 'near' ? '<span class="lk-tier" title="제목이 찾은 말로 시작하거나 그 말을 품고 있어요">비슷한 제목</span>'
+           : r.rel === 'mention' ? '<span class="lk-tier" title="제목엔 없지만 첫 두 문장에 찾은 말이 나와요">본문에 나옴</span>' : '')
       +   (exists(r.title) ? '<span class="lk-dup">이미 사전에 있는 말</span>' : '')
       +   (r.url ? '<a class="lk-src" href="' + esc(r.url) + '" target="_blank" rel="noopener">원문 ↗</a>' : '')
       + '</div>'
+      + (r.loan ? '<div class="lk-loan">‘' + esc(r.loan) + '’ ← 영어 <b>' + esc(r.say) + '</b> · 한글로 적은 외래어라 영어 사전에서 찾았어요</div>' : '')
       + '<input type="text" class="lk-title" data-i="' + i + '" value="' + esc(r.title) + '" aria-label="단어">'
+      + sayRow(r, i)
       + (picking ? pickHTML(r, i) : '')
       + (picking ? '<div class="lk-dl"><span>단어장에 들어갈 글</span><i>여기서 고쳐 써도 돼요</i>'
                    + '<button type="button" class="lk-undo" data-i="' + i + '" hidden>↶ 고친 글 되살리기</button></div>' : '')
@@ -435,14 +671,24 @@
     sv.textContent = '↻ 저장한 카드에 반영'; sv.classList.remove('done'); sv.classList.add('again'); sv.disabled = false;
   }
 
-  function paint(q, state, notes){
+  function paint(q, state, g){
     var out = $('lkOut'); if(!out) return;
-    if(state === 'busy'){ out.innerHTML = '<div class="lk-msg">“' + esc(q) + '” 찾는 중…</div>'; return; }
+    if(state === 'busy'){ out.innerHTML = '<div class="lk-msg lk-busy">“' + esc(q) + '” 찾는 중…</div>'; return; }
+    g = g || {};
+    var notes = g.notes || {};
     var h = '';
     if(results.length){
+      /* 2026-12-10: 일치가 없으면 — 가까운 것만 골라 보여 준다는 것을 먼저 알린다 */
+      if(g.near) h += '<div class="lk-msg lk-nearmsg"><b>“' + esc(q) + '”</b> — 꼭 맞는 항목이 없어, 가까운 것만 골라 보여 드려요.</div>';
       h += results.map(card).join('');
     } else {
-      h += '<div class="lk-msg">“' + esc(q) + '” — 연결된 사전에서는 찾지 못했습니다. 아래 바로가기로 확인해 보세요.</div>';
+      h += '<div class="lk-msg">“' + esc(q) + '” — 연결된 사전에서 꼭 맞는 뜻을 찾지 못했습니다. 아래 바로가기로 확인해 보세요.</div>';
+    }
+    if(g.suggest) h += '<div class="lk-dym">혹시 이 말인가요? <button type="button" class="lk-r lk-dymb" data-q="' + esc(g.suggest) + '">' + esc(g.suggest) + '</button></div>';
+    if(g.related && g.related.length){
+      h += '<div class="lk-rel"><span>관련 항목</span>' + g.related.map(function(t){
+        return '<button type="button" class="lk-r lk-relb" data-q="' + esc(t) + '" title="‘' + esc(t) + '’ 로 다시 찾기">' + esc(t.length > 26 ? t.slice(0, 25) + '…' : t) + '</button>';
+      }).join('') + '</div>';
     }
     var hint = [];
     if(notes.ecos === 'nokey') hint.push('매크로 탭에 <b>한국은행 ECOS 인증키</b>를 넣으면 경제용어사전도 함께 찾습니다.');
@@ -455,26 +701,111 @@
     out.querySelectorAll('.lk-def').forEach(autosize);
   }
 
+  /* ════════ 모아서 줄 세우기 (2026-12-10 v10 · §0-AU) ════════
+     출처 순서: 영어 → 영어 사전 · 경제용어 · 위키백과 / 그 밖 → 경제용어 · 국어사전 · 위키백과 (· 영어 원어)
+     일치(88점↑)가 있으면 일치만 카드로(출처마다 2장 · 영어 사전 1장 · 모두 5장까지) — 나머지는 '관련 항목' 칩
+     일치가 없고 한글로만 된 말이면 영어 원어(srcLoan)를 한 번 더 찾아보고, 그래도 없으면 가까운 것 3장까지 + 알림 */
+  var CAP = {ecos: 2, std: 2, wiki: 2, en: 1};
+  function collect(srcs, q, base){
+    var out = [];
+    srcs.forEach(function(x, si){
+      (x && x.list || []).forEach(function(it){
+        if(it.score == null) it.score = relScore(it.title, q) || 30;
+        it.rel = tierOf(it.score); it.si = (base || 0) + si; it.group = defaultGroup(it.kind);
+        out.push(it);
+      });
+    });
+    return out;
+  }
+  function gather(q, lim){
+    lim = lim || {};
+    var en = isEnglish(q), ko = hasHangul(q);
+    function safe(p){ return p.catch(function(){ return {list: [], note: 'unreachable'}; }); }
+    function late(p, ms){ return Promise.race([p, new Promise(function(res){ setTimeout(function(){ res({list: [], note: 'slow'}); }, ms); })]); }
+    var jobs = [ srcEcos(q), srcWiki(q, en ? 2 : 3), en ? srcEnglish(q) : Promise.resolve({list: []}),
+                 (!en && ko) ? srcStd(q) : Promise.resolve({list: []}) ];
+    return Promise.all(jobs.map(safe)).then(function(r){
+      var items = collect(en ? [r[2], r[0], r[1]] : [r[0], r[3], r[1]], q, 0);
+      var any = items.some(function(x){ return x.rel === 'exact'; });
+      var loanP = (!any && !en && /^[가-힣\s]+$/.test(q)) ? safe(late(srcLoan(q), 6500)) : Promise.resolve({list: []});
+      return loanP.then(function(L){
+        if(L && L.list && L.list.length) items = items.concat(collect([L], q, 9));
+        var exact = [], cnt = {};
+        items.forEach(function(x){
+          if(x.rel !== 'exact') return;
+          var k = x.loan ? 'loan' : x.src; cnt[k] = (cnt[k] || 0) + 1;
+          if(cnt[k] <= (CAP[k] || 1)) exact.push(x);
+        });
+        var rest = items.filter(function(x){ return exact.indexOf(x) < 0; })
+          .sort(function(a, b){ return b.score - a.score || a.si - b.si; });
+        var max = lim.max || 5, nearMax = lim.near || 3, cards, others, near = false;
+        if(exact.length){ cards = exact.slice(0, max); others = exact.slice(max).concat(rest); }
+        else { cards = rest.slice(0, nearMax); others = rest.slice(nearMax); near = cards.length > 0; }
+        var seen = {}, related = [];
+        seen[normT(q)] = 1;
+        cards.forEach(function(c){ seen[normT(c.title)] = 1; });
+        others.forEach(function(x){ var k = normT(x.title); if(!k || seen[k]) return; seen[k] = 1; related.push(x.title); });
+        var sug = String((r[1] && r[1].suggest) || '').trim();
+        if(exact.length || !sug || normT(sug) === normT(q)) sug = '';
+        return { q: q, list: cards, related: related.slice(0, 8), near: near, suggest: sug,
+                 notes: { ecos: r[0].note, std: r[3].note, wiki: r[1].note } };
+      });
+    });
+  }
+
   function search(q){
     q = String(q || '').replace(/\s+/g, ' ').trim();
     if(!q) return;
-    var my = ++seq, en = isEnglish(q);
+    var my = ++seq;
     var inp = $('lkQ'); if(inp && inp.value !== q) inp.value = q;
     unfilter();
     syncX(); fold(false);
     remember(q); paintRecent();
     results = []; paint(q, 'busy', {});
-    var jobs = [ srcEcos(q), srcWiki(q, en ? 2 : 3), en ? srcEnglish(q) : Promise.resolve({list: []}),
-                 (!en && hasHangul(q)) ? srcStd(q) : Promise.resolve({list: []}) ];
-    Promise.all(jobs.map(function(p){ return p.catch(function(){ return {list: [], note: 'unreachable'}; }); })).then(function(r){
+    gather(q).then(function(g){
       if(my !== seq) return;
-      /* 영어 단어는 영어 사전이 맨 위, 그 밖에는 경제용어 → 국어사전 → 위키백과 */
-      var order = en ? [r[2], r[0], r[1]] : [r[0], r[3], r[1]];
-      results = [];
-      order.forEach(function(x){ (x.list || []).forEach(function(it){ it.group = defaultGroup(it.kind); results.push(it); }); });
+      results = g.list;
       lastQ = q;
-      paint(q, '', {ecos: r[0].note, std: r[3].note});
-    });
+      paint(q, '', g);
+    }).catch(function(){ if(my === seq){ results = []; paint(q, '', {}); } });
+  }
+
+  /* 🔊 결과 카드의 발음 단추 (2026-12-10) — 영어 사전 · 영어 원어는 [미국] [영국], 괄호 속 원어(듀레이션(Duration))는 한 개 */
+  function sayRow(r, i){
+    var S = window.__nnSay; if(!S || !S.can()) return '';
+    if(r.src === 'en'){
+      var acc = S.pref().acc, au = r.au || {};
+      var ip = (acc === 'uk' ? (au.ik || au.iu) : (au.iu || au.ik)) || r.phon || '';
+      var rec = !!(au.u || au.k || au.a);
+      var b = function(a, nm){
+        return '<button type="button" class="lk-sb' + (acc === a ? ' on' : '') + '" data-i="' + i + '" data-acc="' + a + '" title="' + nm + ' 발음 듣기 — 곧바로 한 번 더 누르면 천천히" aria-label="' + nm + ' 발음 듣기">'
+          + S.ICON + '<span>' + nm + '</span></button>';
+      };
+      return '<div class="lk-say">' + b('us', '미국') + b('uk', '영국')
+        + (ip ? '<span class="lk-ipa">' + esc(ip) + '</span>' : '')
+        + '<span class="lk-say-n">' + (rec ? '원어민 녹음' : '기기 음성') + '</span></div>';
+    }
+    var m = /[(（]\s*([A-Za-z][A-Za-z\s\-'.]{2,})\s*[)）]/.exec(String(r.title || ''));
+    var w = m ? S.word(m[1]) : '';
+    if(!w) return '';
+    return '<div class="lk-say lk-say1"><button type="button" class="lk-sb" data-i="' + i + '" data-acc="" data-w="' + esc(w) + '" title="‘' + esc(w) + '’ 발음 듣기" aria-label="‘' + esc(w) + '’ 발음 듣기">'
+      + S.ICON + '<span>' + esc(w.length > 24 ? w.slice(0, 23) + '…' : w) + '</span></button></div>';
+  }
+  function sayResult(btn){
+    var S = window.__nnSay, i = +btn.getAttribute('data-i'), r = results[i];
+    if(!S || !r) return;
+    var acc = btn.getAttribute('data-acc') || '', el = btn.closest('.lk-card');
+    if(acc){
+      S.setPref({acc: acc});
+      if(el) el.querySelectorAll('.lk-sb[data-acc="us"],.lk-sb[data-acc="uk"]').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-acc') === acc); });
+      var au = r.au || {}, ip = (acc === 'uk' ? (au.ik || au.iu) : (au.iu || au.ik)) || r.phon || '';
+      var ie = el && el.querySelector('.lk-ipa'); if(ie && ip) ie.textContent = ip;
+    }
+    var w = '';
+    if(r.src === 'en' && !r.loan){ var ti = el && el.querySelector('.lk-title'); w = S.word(ti ? ti.value : '') || r.say || r.title; }
+    else w = r.say || btn.getAttribute('data-w') || r.title;
+    var same = String(w).toLowerCase() === String(r.say || '').toLowerCase();
+    S.say(w, {acc: acc || undefined, btn: btn, au: same ? r.au : null});
   }
 
   /* ════════ 저장 ════════ */
@@ -635,6 +966,15 @@
     p.addEventListener('click', function(e){
       var t = e.target;
       if(!t || !t.classList) return;
+      /* 🔊 발음 (2026-12-10) */
+      var sb = t.closest ? t.closest('.lk-sb') : null;
+      if(sb){ e.preventDefault(); sayResult(sb); return; }
+      var sacc = t.closest ? t.closest('.lk-acc') : null, S = window.__nnSay;
+      if(sacc){ if(S) S.setPref({acc: sacc.getAttribute('data-acc')}); paintSet(); if(S) S.say('pronunciation', {}); return; }
+      if(t.closest && t.closest('.lk-auto')){
+        if(S){ var on = !S.pref().auto; S.setPref({auto: on}); toast(on ? '🔊 퀴즈에 영어 단어가 나오면 저절로 읽어요' : '퀴즈 자동 읽기를 껐어요'); }
+        paintSet(); return;
+      }
       /* 담을 내용 고르기 (2026-11-26) */
       var pc = t.closest ? t.closest('.lk-pc') : null;
       if(pc){
@@ -726,6 +1066,22 @@
   /* ════════ 설정 · 안내 ════════
      이 사이트는 여러 사람이 쓴다. 키와 프록시는 각자 자기 브라우저(로그인했다면 자기 계정)에만 저장되므로
      처음 온 사람도 무엇이 그냥 되고 무엇에 준비가 필요한지 이 칸만 보면 알 수 있어야 한다. */
+  /* 🔊 영어 발음 듣기 — 미국/영국 · 퀴즈 자동 읽기 (이 기기만 · nn-say) */
+  function sayGuide(){
+    var S = window.__nnSay; if(!S) return '';
+    var p = S.pref();
+    return '<div class="lk-guide lk-sayg"><div class="lk-gt">🔊 영어 발음 듣기 <i>설정 없이 됩니다 · 이 기기에만 기억</i></div>'
+      + '<p class="lk-why">LOOK UP 의 영어 결과, 내 단어 카드(단어에 영어가 들어 있으면 옆에 🔊), VOCAB QUIZ 의 영어 단어(🔊 · 자판 <b>P</b>)에서 바로 들을 수 있어요. '
+      +   '사전에 원어민 녹음이 있으면 녹음을, 없으면 이 기기의 영어 음성으로 읽어요. 곧바로 한 번 더 누르면 천천히.</p>'
+      + '<div class="lk-opts">'
+      +   '<span class="lk-ol">발음</span>'
+      +   '<button type="button" class="lk-acc' + (p.acc === 'us' ? ' on' : '') + '" data-acc="us">미국</button>'
+      +   '<button type="button" class="lk-acc' + (p.acc === 'uk' ? ' on' : '') + '" data-acc="uk">영국</button>'
+      +   '<span class="lk-ol">퀴즈</span>'
+      +   '<button type="button" class="lk-auto' + (p.auto ? ' on' : '') + '" aria-pressed="' + p.auto + '">영어 단어가 나오면 저절로 읽기 · ' + (p.auto ? '켜짐' : '꺼짐') + '</button>'
+      + '</div></div>';
+  }
+
   var wk = null;   /* 프록시가 알려 준 기능 목록 (null = 아직 안 물어봄) */
   function probeWorker(){
     var W = ls('nn_worker_url').replace(/\/+$/, '');
@@ -752,7 +1108,8 @@
       +   '저장한 카드는 아래 목록에 바로 생깁니다. 연결된 사전에 없는 말은 결과 아래 <b>네이버 사전 · 지식백과 · 구글</b> 바로가기로 확인하세요.</p>'
       + '<div class="lk-rows">'
       +   '<div class="lk-row"><b>영어 사전</b><span>한국어 뜻 · 발음 · 영영 풀이 · 예문</span>' + st(true, '설정 없이 됩니다') + '</div>'
-      +   '<div class="lk-row"><b>위키백과</b><span>개념 · 시사 · 경제 일반 요약</span>' + st(true, '설정 없이 됩니다') + '</div>'
+      +   '<div class="lk-row"><b>위키백과</b><span>개념 · 시사 · 경제 일반 요약 — 제목 · 첫 문장에 그 말이 있는 문서만</span>' + st(true, '설정 없이 됩니다') + '</div>'
+      +   '<div class="lk-row"><b>영어 원어</b><span>한글로 적은 외래어(레퍼럴 → referral) — 다른 사전에 없을 때만</span>' + st(true, '설정 없이 됩니다') + '</div>'
       +   '<div class="lk-row"><b>한국은행 경제용어</b><span>경제 · 금융 용어 풀이</span>'
       +     st(ecosKey, ecosKey ? 'ECOS 키 있음' : 'ECOS 키 필요') + px('/ecosword') + '</div>'
       +   '<div class="lk-row"><b>표준국어대사전</b><span>한국어 낱말 뜻</span>'
@@ -771,6 +1128,7 @@
       +     '<button type="submit" class="lk-keysave">저장</button>'
       +   '</form>'
       + '</div>'
+      + sayGuide()
       + '<div class="lk-guide"><div class="lk-gt">한국은행 경제용어 · 프록시</div>'
       +   '<ul>'
       +     '<li><b>ECOS 키</b> — MACRO 탭 ‘한국 기준금리 자동 연동 설정’에 넣는 키를 그대로 같이 씁니다. '
@@ -792,14 +1150,9 @@
   function lookupOnly(q){
     q = String(q || '').replace(/\s+/g, ' ').trim();
     if(!q) return Promise.resolve({ q:q, list:[], notes:{} });
-    var en = isEnglish(q);
-    var jobs = [ srcEcos(q), srcWiki(q, en ? 1 : 2), en ? srcEnglish(q) : Promise.resolve({list: []}),
-                 (!en && hasHangul(q)) ? srcStd(q) : Promise.resolve({list: []}) ];
-    return Promise.all(jobs.map(function(p){ return p.catch(function(){ return {list: [], note: 'unreachable'}; }); })).then(function(r){
-      var order = en ? [r[2], r[0], r[1]] : [r[0], r[3], r[1]];
-      var list = [];
-      order.forEach(function(x){ (x.list || []).forEach(function(it){ it.group = defaultGroup(it.kind); list.push(it); }); });
-      return { q:q, list:list, notes:{ ecos:r[0].note, std:r[3].note } };
+    /* 2026-12-10: LOOK UP 과 같은 정확도 규칙(일치 먼저 · 엉뚱한 문서 버림) */
+    return gather(q, {max: 3, near: 2}).then(function(g){
+      return { q: q, list: g.list, related: g.related, near: g.near, suggest: g.suggest, notes: g.notes };
     });
   }
   function addTerm(title, def, groupId){
@@ -821,7 +1174,9 @@
   }
   /* 설정 창에서 표준국어대사전 키를 바꿨을 때 — 용어 탭의 안내 칸을 다시 그린다 */
   function refreshKey(){ try { paintCall(); paintSet(); } catch(e) {} }
-  window.__nnLookup = { search: search, lookup: lookupOnly, add: addTerm, exists: exists, dup: dupOf, same: sameT, norm: normT, groupName: groupName, groups: groups, defaultGroup: defaultGroup, refreshKey: refreshKey };
+  window.__nnLookup = { search: search, lookup: lookupOnly, add: addTerm, exists: exists, dup: dupOf, same: sameT, norm: normT, groupName: groupName, groups: groups, defaultGroup: defaultGroup, refreshKey: refreshKey,
+                        /* 2026-12-10 — 정확도 · 외래어 (시험 · 다른 모듈용) */
+                        rel: relScore, tier: tierOf, loanMatch: loanMatch, skKo: skKo, skEn: skEn, results: function(){ return results; } };
 })();
 
 /* ── 스타일 — 파일이 직접 주입 (nn-style.css 순서 불변) ── */
@@ -1026,6 +1381,48 @@
   '.lk-priv{margin:12px 0 2px;color:rgba(255,255,255,.55)}',
   /* 방금 저장한 카드를 잠깐 밝혀 준다 */
   '.lex-card.lk-flash{box-shadow:0 0 0 2px #7fd58c,0 0 22px -4px #7fd58c!important;transition:box-shadow .3s}',
+  /* ── 2026-12-10 v10 정확도 · 발음 ── */
+  '.lk-tier{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:6px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.62);border:1px dashed rgba(255,255,255,.2)}',
+  '.lk-loan{margin-top:7px;font-size:12px;line-height:1.5;color:rgba(169,212,248,.82)}',
+  '.lk-loan b{color:#d6ebfd;font-weight:800;letter-spacing:.01em}',
+  '.lk-nearmsg{padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.18);color:rgba(255,255,255,.74)}',
+  '.lk-nearmsg b{color:#fff}',
+  '.lk-busy{animation:lkBusy 1.2s ease-in-out infinite}',
+  '@keyframes lkBusy{0%,100%{opacity:.55}50%{opacity:1}}',
+  '.lk-dym{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:rgba(255,255,255,.7)}',
+  '.lk-dym .lk-dymb{border-color:rgba(245,199,92,.6);color:#f7d98a;font-weight:700}',
+  '.lk-dym .lk-dymb:hover{background:rgba(245,199,92,.16);color:#fff}',
+  '.lk-rel{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px}',
+  '.lk-rel > span{font-size:11px;color:rgba(255,255,255,.42);margin-right:2px}',
+  '.lk-rel .lk-relb{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+  /* 발음 단추 — 영어 카드의 파랑을 따라간다 */
+  '.lk-say{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}',
+  '.lk-sb{display:inline-flex;align-items:center;gap:5px;height:28px;box-sizing:border-box;padding:0 11px 0 8px;border-radius:999px;cursor:pointer;',
+  '  font:700 11.5px/1 \'Pretendard\',sans-serif;color:#cfe6fb;background:rgba(127,190,245,.08);border:1px solid rgba(127,190,245,.42);',
+  '  transition:background-color .15s,border-color .15s,color .15s,box-shadow .2s,transform .12s}',
+  '.lk-sb svg{width:14px;height:14px;flex:none;display:block}',
+  '.lk-sb:hover{background:rgba(127,190,245,.18);border-color:rgba(169,212,248,.8);color:#fff;box-shadow:0 0 14px -4px rgba(127,190,245,.8)}',
+  '.lk-sb:active{transform:scale(.96)}',
+  '.lk-sb:focus-visible{outline:2px solid #a9d4f8;outline-offset:2px}',
+  '.lk-sb.on{background:rgba(127,190,245,.2);border-color:#a9d4f8;color:#fff}',
+  '.lk-sb.say-on{background:rgba(127,190,245,.28);border-color:#cfe6fb;color:#fff;animation:lkSay 1s ease-out infinite}',
+  '@keyframes lkSay{0%{box-shadow:0 0 0 0 rgba(127,190,245,.55)}100%{box-shadow:0 0 0 10px rgba(127,190,245,0)}}',
+  '.lk-ipa{font:500 13.5px/1.2 \'Segoe UI\',\'Noto Sans\',\'Lucida Grande\',\'DejaVu Sans\',\'Arial Unicode MS\',sans-serif;color:rgba(255,255,255,.82);letter-spacing:.01em;padding:0 2px}',
+  '.lk-say-n{font-size:10.5px;color:rgba(255,255,255,.38);margin-left:2px}',
+  '.lk-say1 .lk-sb{color:rgba(255,255,255,.78);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.2)}',
+  '.lk-say1 .lk-sb:hover{color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4);box-shadow:none}',
+  '.lk-say1 .lk-sb.say-on{animation:lkSay1 1s ease-out infinite}',
+  '@keyframes lkSay1{0%{box-shadow:0 0 0 0 rgba(255,255,255,.35)}100%{box-shadow:0 0 0 9px rgba(255,255,255,0)}}',
+  '.lk-loanc{border-left-color:#7fbef5}',
+  /* 설정 칸의 발음 고르기 */
+  '.lk-opts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}',
+  '.lk-ol{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.5);margin:0 2px 0 6px}',
+  '.lk-ol:first-child{margin-left:0}',
+  '.lk-acc,.lk-auto{cursor:pointer;font:700 11.5px/1 \'Pretendard\',sans-serif;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:transparent;color:rgba(255,255,255,.7);transition:.15s}',
+  '.lk-acc:hover,.lk-auto:hover{color:#fff;border-color:rgba(255,255,255,.4)}',
+  '.lk-acc.on{color:#101114;background:#cfe6fb;border-color:#cfe6fb}',
+  '.lk-auto.on{color:#14120f;background:#f7d98a;border-color:#f7d98a}',
+  '@media (prefers-reduced-motion:reduce){.lk-busy,.lk-sb.say-on,.lk-say1 .lk-sb.say-on{animation:none}}',
   '@media (max-width:760px){',
   '  .lk-panel{padding:14px 13px}',
   '  .lk-gs{margin-left:0;width:100%}',
